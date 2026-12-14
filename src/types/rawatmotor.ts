@@ -1,0 +1,114 @@
+export type VehicleClass =
+  | "matic-air"
+  | "matic-liquid"
+  | "bebek"
+  | "sport-liquid";
+
+export type ComponentCategory =
+  | "Mesin & Pelumas"
+  | "CVT & Penggerak"
+  | "Pengereman & Ban"
+  | "Pendingin & Mesin"
+  | "Kelistrikan";
+
+export type ComponentStatus = "Aman" | "Segera Ganti" | "Terlewat";
+
+export interface MaintenanceComponent {
+  id: string;
+  name: string;
+  category: ComponentCategory;
+  intervalKm: number;
+  intervalMonths: number;
+  lastServiceKm: number;
+  lastServiceDate: string; // YYYY-MM-DD
+  estimatedCost: number;
+  notes?: string;
+  isCustom?: boolean;
+}
+
+export interface ServiceLogItem {
+  componentId: string;
+  componentName: string;
+  cost: number;
+}
+
+export interface ServiceLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  odometer: number;
+  workshop: string;
+  items: ServiceLogItem[];
+  totalCost: number;
+  notes: string;
+}
+
+export interface FuelLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  odometer: number;
+  fuelType: string;
+  pricePerLiter: number;
+  liters: number;
+  totalCost: number;
+  isFullTank: boolean;
+}
+
+export interface OdometerPoint {
+  id: string;
+  date: string; // YYYY-MM-DD
+  odometer: number;
+  note?: string;
+}
+
+export interface Vehicle {
+  id: string;
+  name: string;
+  plateNumber: string;
+  vehicleClass: VehicleClass;
+  year: number;
+  currentOdometer: number;
+  dailyKmFallback: number;
+  components: MaintenanceComponent[];
+  serviceLogs: ServiceLog[];
+  fuelLogs: FuelLog[];
+  odometerHistory: OdometerPoint[];
+  createdAt: string;
+}
+
+export interface RawatMotorStore {
+  version: 2;
+  activeVehicleId: string | null;
+  vehicles: Vehicle[];
+  hasSampleData: boolean;
+  lastBackupAt: string | null;
+}
+
+export interface ComponentEvaluation {
+  component: MaintenanceComponent;
+  kmUsed: number;
+  kmRemaining: number;
+  daysElapsed: number;
+  daysRemaining: number;
+  kmRatio: number;
+  timeRatio: number;
+  maxRatio: number;
+  remainingPct: number;
+  status: ComponentStatus;
+  triggerBy: "km" | "time";
+  triggerLabel: string;
+  nextServiceDate: string; // YYYY-MM-DD
+  estimatedDaysUntilDue: number;
+}
+
+export interface FuelSegment {
+  id: string;
+  date: string;
+  startOdometer: number;
+  endOdometer: number;
+  distanceKm: number;
+  liters: number;
+  totalCost: number;
+  kmPerLiter: number;
+  costPerKm: number;
+  fuelType: string;
+}
