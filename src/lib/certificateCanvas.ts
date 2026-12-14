@@ -269,12 +269,14 @@ export function generateWearReceiptPNG(
   const rowHeight = 42;
   const width = 720;
   const height = Math.max(760, 400 + sorted.length * rowHeight + 170);
+  const dpr = 2;
 
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  ctx.scale(dpr, dpr);
 
   // Thermal Receipt Paper Background
   ctx.fillStyle = "#F5F4F0";
@@ -370,7 +372,7 @@ export function generateWearReceiptPNG(
   ctx.fillStyle = "#71717A";
   ctx.font = "500 13px 'JetBrains Mono', monospace";
   ctx.fillText(
-    "RAWATMOTOR BY MRFDL · CATAT RUTIN, BERKENDARA TENANG",
+    "rawatmotor · mrfdl — Catat Rutin, Berkendara Tenang",
     width / 2,
     height - 56
   );

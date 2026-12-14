@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
-import { VEHICLE_CLASSES, createPresetComponents } from "@/lib/presets";
-import { getTodayISO } from "@/lib/calculations";
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import {
+  VEHICLE_CLASSES,
+  createSmartPresetComponents,
+} from "@/lib/presets";
+import { createUniqueId, getTodayISO } from "@/lib/calculations";
 import { Vehicle, VehicleClass } from "@/types/rawatmotor";
 
 interface VehicleModalProps {
@@ -19,37 +22,52 @@ export function VehicleModal({
   onSave,
   initialVehicle,
 }: VehicleModalProps) {
+  const isEditing = Boolean(initialVehicle);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+
+  const [vehicleClass, setVehicleClass] = useState<VehicleClass>(
+    initialVehicle?.vehicleClass ?? "matic-liquid"
+  );
   const [name, setName] = useState(initialVehicle?.name ?? "");
   const [plateNumber, setPlateNumber] = useState(
     initialVehicle?.plateNumber ?? ""
-  );
-  const [vehicleClass, setVehicleClass] = useState<VehicleClass>(
-    initialVehicle?.vehicleClass ?? "matic-liquid"
   );
   const [year, setYear] = useState(
     String(initialVehicle?.year ?? new Date().getFullYear())
   );
   const [odometer, setOdometer] = useState(
-    String(initialVehicle?.currentOdometer ?? 0)
+    String(initialVehicle?.currentOdometer ?? 12000)
   );
   const [dailyKmFallback, setDailyKmFallback] = useState(
     String(initialVehicle?.dailyKmFallback ?? 35)
   );
-  const [lastOilKm, setLastOilKm] = useState("");
+  const [lastOilKm, setLastOilKm] = useState("10500");
+  const [justChangedOil, setJustChangedOil] = useState(false);
   const [error, setError] = useState("");
 
   if (!open) return null;
 
-  const isEditing = Boolean(initialVehicle);
+  const defaultNameForClass = (cls: VehicleClass) => {
+    switch (cls) {
+      case "matic-air":
+        return "Motor Matic Harian";
+      case "matic-liquid":
+        return "Motor Matic Radiator";
+      case "bebek":
+        return "Motor Bebek Harian";
+      case "sport-liquid":
+        return "Motor Sport Harian";
+    }
+  };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!initialVehicle) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
       setError("Nama motor wajib diisi.");
       return;
     }
-
     const parsedOdo = Math.max(0, Math.round(Number(odometer) || 0));
     const parsedYear = Math.min(
       2035,
@@ -59,70 +77,74 @@ export function VehicleModal({
       300,
       Math.max(5, Math.round(Number(dailyKmFallback) || 35))
     );
-    const today = getTodayISO();
 
-    if (initialVehicle) {
-      onSave({
-        ...initialVehicle,
-        name: trimmedName,
-        plateNumber: plateNumber.trim().toUpperCase() || "PLAT BELUM DIISI",
-        year: parsedYear,
-        currentOdometer: parsedOdo,
-        dailyKmFallback: parsedDaily,
-      });
-    } else {
-      const id = `motor-${Date.now().toString(36)}-${Math.random()
-        .toString(36)
-        .slice(2, 6)}`;
-      const parsedLastOil = lastOilKm.trim()
-        ? Math.min(parsedOdo, Math.max(0, Math.round(Number(lastOilKm) || 0)))
-        : parsedOdo;
-      const presetComponents = createPresetComponents(
+    onSave({
+      ...initialVehicle,
+      name: trimmedName,
+      plateNumber: plateNumber.trim().toUpperCase() || "PLAT BELUM DIISI",
+      year: parsedYear,
+      currentOdometer: parsedOdo,
+      dailyKmFallback: parsedDaily,
+    });
+    onClose();
+  };
+
+  const handleQuickSetupSubmit = () => {
+    const parsedOdo = Math.max(0, Math.round(Number(odometer) || 0));
+    const parsedOil = justChangedOil
+      ? parsedOdo
+      : Math.min(parsedOdo, Math.max(0, Math.round(Number(lastOilKm) || 0)));
+    const today = getTodayISO();
+    const finalName = name.trim() || defaultNameForClass(vehicleClass);
+
+    onSave({
+      id: createUniqueId("motor"),
+      name: finalName,
+      plateNumber: plateNumber.trim().toUpperCase() || "MOTOR SAYA",
+      vehicleClass,
+      year: new Date().getFullYear(),
+      currentOdometer: parsedOdo,
+      dailyKmFallback: 35,
+      components: createSmartPresetComponents(
         vehicleClass,
         parsedOdo,
+        parsedOil,
         today
-      ).map((c) =>
-        c.name === "Oli Mesin" ? { ...c, lastServiceKm: parsedLastOil } : c
-      );
-
-      onSave({
-        id,
-        name: trimmedName,
-        plateNumber: plateNumber.trim().toUpperCase() || "TANPA PLAT",
-        vehicleClass,
-        year: parsedYear,
-        currentOdometer: parsedOdo,
-        dailyKmFallback: parsedDaily,
-        components: presetComponents,
-        serviceLogs: [],
-        fuelLogs: [],
-        odometerHistory: [
-          {
-            id: `odo-${Date.now()}`,
-            date: today,
-            odometer: parsedOdo,
-            note: "Odometer awal terdaftar",
-          },
-        ],
-        tripLogs: [],
-        createdAt: today,
-      });
-    }
+      ),
+      serviceLogs: [],
+      fuelLogs: [],
+      odometerHistory: [
+        {
+          id: createUniqueId("odo"),
+          date: today,
+          odometer: parsedOdo,
+          note: "Odometer awal terdaftar",
+        },
+      ],
+      tripLogs: [],
+      createdAt: today,
+    });
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+    >
       <div className="w-full max-w-lg rounded-xl border border-border-studio bg-bg-card shadow-lg">
         <div className="flex items-center justify-between border-b border-border-studio px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-text-primary">
-              {isEditing ? "Edit Profil Motor" : "Tambah Motor Baru"}
+              {isEditing
+                ? "Edit Profil Motor"
+                : "Cek Motor Saya dalam 30 Detik"}
             </h2>
             <p className="text-xs text-text-muted">
               {isEditing
                 ? "Perbarui identitas dan estimasi jarak harian."
-                : "Jadwal komponen standar pabrikan Indonesia dibuat otomatis."}
+                : `Langkah ${step} dari 3 · Estimasi komponen dihitung otomatis`}
             </p>
           </div>
           <button
@@ -135,148 +157,270 @@ export function VehicleModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          {error && (
-            <div className="rounded-lg border border-[#E11D48]/30 bg-[#E11D48]/10 px-3 py-2 text-xs text-[#E11D48]">
-              {error}
-            </div>
-          )}
+        {isEditing ? (
+          <form onSubmit={handleEditSubmit} className="space-y-4 p-5">
+            {error && (
+              <div className="rounded-lg border border-[#E11D48]/30 bg-[#E11D48]/10 px-3 py-2 text-xs text-[#E11D48]">
+                {error}
+              </div>
+            )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                Nama / Model Motor
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Contoh: Vario 160 ABS / Beat Street"
-                className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                Nomor Polisi
-              </label>
-              <input
-                type="text"
-                value={plateNumber}
-                onChange={(e) => setPlateNumber(e.target.value)}
-                placeholder="B 1234 XYZ"
-                className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm uppercase text-text-primary outline-none focus:border-accent"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                Tahun Perakitan
-              </label>
-              <input
-                type="number"
-                value={year}
-                onChange={(e) => setYear(e.target.value)}
-                min={1980}
-                max={2035}
-                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                Odometer Saat Ini (km)
-              </label>
-              <input
-                type="number"
-                value={odometer}
-                onChange={(e) => setOdometer(e.target.value)}
-                min={0}
-                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                Estimasi Harian (km/hari)
-              </label>
-              <input
-                type="number"
-                value={dailyKmFallback}
-                onChange={(e) => setDailyKmFallback(e.target.value)}
-                min={5}
-                max={300}
-                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
-              />
-            </div>
-
-            {!isEditing && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                  Odometer Ganti Oli Terakhir (opsional, km)
+                  Nama / Model Motor
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-text-secondary">
+                  Nomor Polisi
+                </label>
+                <input
+                  type="text"
+                  value={plateNumber}
+                  onChange={(e) => setPlateNumber(e.target.value)}
+                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm uppercase text-text-primary outline-none focus:border-accent"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-text-secondary">
+                  Tahun Perakitan
                 </label>
                 <input
                   type="number"
-                  value={lastOilKm}
-                  onChange={(e) => setLastOilKm(e.target.value)}
-                  min={0}
-                  placeholder="Kosongkan jika baru saja ganti oli hari ini"
+                  value={year}
+                  onChange={(e) => setYear(e.target.value)}
+                  min={1980}
+                  max={2035}
                   className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
                 />
               </div>
-            )}
-          </div>
-
-          {!isEditing && (
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-text-secondary">
-                Klasifikasi Motor (Preset Jadwal Pabrikan)
-              </label>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {VEHICLE_CLASSES.map((cls) => {
-                  const active = vehicleClass === cls.id;
-                  return (
-                    <button
-                      key={cls.id}
-                      type="button"
-                      onClick={() => setVehicleClass(cls.id)}
-                      className={`rounded-lg border p-2.5 text-left transition-colors ${
-                        active
-                          ? "border-accent bg-accent/10"
-                          : "border-border-studio bg-bg-main hover:bg-bg-secondary"
-                      }`}
-                    >
-                      <div className="text-xs font-semibold text-text-primary">
-                        {cls.label}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-text-muted">
-                        {cls.examples}
-                      </div>
-                    </button>
-                  );
-                })}
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-text-secondary">
+                  Odometer Saat Ini (km)
+                </label>
+                <input
+                  type="number"
+                  value={odometer}
+                  onChange={(e) => setOdometer(e.target.value)}
+                  min={0}
+                  className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-text-secondary">
+                  Estimasi Harian (km/hari)
+                </label>
+                <input
+                  type="number"
+                  value={dailyKmFallback}
+                  onChange={(e) => setDailyKmFallback(e.target.value)}
+                  min={5}
+                  max={300}
+                  className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                />
               </div>
             </div>
-          )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-border-studio pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-border-studio px-4 py-2 text-xs font-medium text-text-secondary hover:bg-bg-secondary"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
-            >
-              {isEditing ? "Simpan Perubahan" : "Simpan Motor & Buat Jadwal"}
-            </button>
+            <div className="flex items-center justify-end gap-2 border-t border-border-studio pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-border-studio px-4 py-2 text-xs font-medium text-text-secondary hover:bg-bg-secondary"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-4 p-5">
+            {/* Step Progress Dots */}
+            <div className="flex items-center gap-2">
+              {[1, 2, 3].map((s) => (
+                <div
+                  key={s}
+                  className={`h-1.5 flex-1 rounded-full transition-colors ${
+                    s <= step ? "bg-accent" : "bg-bg-secondary"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {step === 1 && (
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-text-primary">
+                    1. Pilih Klasifikasi Motor Anda
+                  </label>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {VEHICLE_CLASSES.map((cls) => {
+                      const active = vehicleClass === cls.id;
+                      return (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => setVehicleClass(cls.id)}
+                          className={`rounded-lg border p-2.5 text-left transition-colors ${
+                            active
+                              ? "border-accent bg-accent/10"
+                              : "border-border-studio bg-bg-main hover:bg-bg-secondary"
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-text-primary">
+                            {cls.label}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-text-muted">
+                            {cls.examples}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-text-secondary">
+                    Nama Motor (opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={`Contoh: ${defaultNameForClass(vehicleClass)}`}
+                    className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-3">
+                <label className="block text-xs font-semibold text-text-primary">
+                  2. Berapa Odometer Saat Ini?
+                </label>
+                <p className="text-xs text-text-muted">
+                  Lihat angka kilometer pada panel speedometer motor Anda.
+                </p>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={odometer}
+                    onChange={(e) => setOdometer(e.target.value)}
+                    min={0}
+                    autoFocus
+                    className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-lg font-bold text-text-primary outline-none focus:border-accent"
+                    required
+                  />
+                  <span className="text-sm font-semibold text-text-secondary">
+                    km
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-3">
+                <label className="block text-xs font-semibold text-text-primary">
+                  3. Odometer Terakhir Ganti Oli Mesin
+                </label>
+                <p className="text-xs text-text-muted">
+                  Kami akan menghitung otomatis estimasi jadwal komponen
+                  lainnya dari angka ini.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJustChangedOil((prev) => !prev);
+                    setLastOilKm(odometer);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-lg border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
+                    justChangedOil
+                      ? "border-accent bg-accent/10 text-accent"
+                      : "border-border-studio bg-bg-main text-text-primary hover:bg-bg-secondary"
+                  }`}
+                >
+                  <span>Baru saja ganti oli hari ini ({odometer} km)</span>
+                  {justChangedOil && <Check className="h-4 w-4" />}
+                </button>
+
+                {!justChangedOil && (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      value={lastOilKm}
+                      onChange={(e) => setLastOilKm(e.target.value)}
+                      min={0}
+                      max={Number(odometer) || undefined}
+                      placeholder="Misal: 10500"
+                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-base font-bold text-text-primary outline-none focus:border-accent"
+                    />
+                    <span className="text-sm font-semibold text-text-secondary">
+                      km
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-t border-border-studio pt-4">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border-studio px-3.5 py-2 text-xs font-medium text-text-secondary hover:bg-bg-secondary"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  Kembali
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg border border-border-studio px-3.5 py-2 text-xs font-medium text-text-secondary hover:bg-bg-secondary"
+                >
+                  Batal
+                </button>
+              )}
+
+              {step < 3 ? (
+                <button
+                  key="btn-next"
+                  type="button"
+                  onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
+                  className="inline-flex items-center gap-1 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                >
+                  Lanjut
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <button
+                  key="btn-submit"
+                  type="button"
+                  onClick={handleQuickSetupSubmit}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Cek Kondisi Sekarang
+                </button>
+              )}
+            </div>
           </div>
-        </form>
+        )}
       </div>
     </div>
   );

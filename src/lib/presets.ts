@@ -348,6 +348,41 @@ export function createPresetComponents(
   }));
 }
 
+export function createSmartPresetComponents(
+  vehicleClass: VehicleClass,
+  currentOdometer: number,
+  lastOilKm: number,
+  referenceDate: string
+): MaintenanceComponent[] {
+  const base = createPresetComponents(vehicleClass, currentOdometer, referenceDate);
+  const safeLastOil = Math.min(currentOdometer, Math.max(0, lastOilKm));
+
+  return base.map((comp) => {
+    if (comp.name === "Oli Mesin") {
+      return {
+        ...comp,
+        lastServiceKm: safeLastOil,
+      };
+    }
+
+    if (currentOdometer <= 500) {
+      return { ...comp, lastServiceKm: 0 };
+    }
+
+    // Realistic cycle estimate for other components based on current odometer
+    const completedCycles = Math.floor(currentOdometer / comp.intervalKm);
+    const estimatedLastKm =
+      completedCycles > 0
+        ? completedCycles * comp.intervalKm
+        : Math.max(0, currentOdometer - Math.round(comp.intervalKm * 0.35));
+
+    return {
+      ...comp,
+      lastServiceKm: Math.min(currentOdometer, estimatedLastKm),
+    };
+  });
+}
+
 export interface FuelPricePreset {
   name: string;
   pricePerLiter: number;

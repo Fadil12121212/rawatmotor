@@ -2,10 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  BarChart3,
   ClipboardList,
   Database,
-  Fuel,
   Gauge,
   Moon,
   Pencil,
@@ -24,7 +22,6 @@ import {
   calculateFuelSegments,
   calculateHealthScore,
   calculateMonthlyExpenses,
-  calculateUpcomingCost60Days,
   evaluateComponent,
   formatDateID,
   getTodayISO,
@@ -39,14 +36,13 @@ import {
 } from "@/types/rawatmotor";
 import { OverviewView } from "@/components/OverviewView";
 import { ComponentsView } from "@/components/ComponentsView";
-import { ServiceHistoryView } from "@/components/ServiceHistoryView";
-import { FuelLogView } from "@/components/FuelLogView";
-import { InsightsAndToolsView } from "@/components/InsightsAndToolsView";
+import { HistoryAndNotesView } from "@/components/HistoryAndNotesView";
 import { VehicleModal } from "@/components/VehicleModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
 import { WorkshopHandoffModal } from "@/components/WorkshopHandoffModal";
+import { InstallAppButton } from "@/components/InstallAppButton";
 
-type NavTab = "overview" | "components" | "history" | "fuel" | "insights";
+type NavTab = "overview" | "components" | "history";
 
 const NAV_ITEMS: {
   id: NavTab;
@@ -54,25 +50,23 @@ const NAV_ITEMS: {
   shortLabel: string;
   icon: typeof Gauge;
 }[] = [
-  { id: "overview", label: "Ringkasan", shortLabel: "Ringkas", icon: Gauge },
+  {
+    id: "overview",
+    label: "Cek & Kondisi",
+    shortLabel: "Cek Kondisi",
+    icon: Gauge,
+  },
   {
     id: "components",
-    label: "Jadwal Komponen",
+    label: "Semua Komponen",
     shortLabel: "Komponen",
     icon: Wrench,
   },
   {
     id: "history",
-    label: "Riwayat Servis",
+    label: "Riwayat & Catatan",
     shortLabel: "Riwayat",
     icon: ClipboardList,
-  },
-  { id: "fuel", label: "BBM & Efisiensi", shortLabel: "BBM", icon: Fuel },
-  {
-    id: "insights",
-    label: "Analitik & Alat",
-    shortLabel: "Analitik",
-    icon: BarChart3,
   },
 ];
 
@@ -83,6 +77,7 @@ export function RawatMotorApp() {
 
   const [vehicleModalOpen, setVehicleModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [replaceSampleOnSave, setReplaceSampleOnSave] = useState(false);
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [workshopHandoffOpen, setWorkshopHandoffOpen] = useState(false);
   const [preselectedComponentId, setPreselectedComponentId] = useState<
@@ -94,6 +89,11 @@ export function RawatMotorApp() {
       setStore(loadStore());
       setIsDark(document.documentElement.classList.contains("dark"));
     });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
@@ -144,11 +144,6 @@ export function RawatMotorApp() {
     [evaluations]
   );
 
-  const upcomingCost60Days = useMemo(
-    () => calculateUpcomingCost60Days(evaluations),
-    [evaluations]
-  );
-
   const fuelMetrics = useMemo(() => {
     if (!activeVehicle) {
       return { segments: [], averageKmPerLiter: null, averageCostPerKm: null };
@@ -173,6 +168,14 @@ export function RawatMotorApp() {
 
   const handleSaveVehicle = (saved: Vehicle) => {
     updateStore((prev) => {
+      if (replaceSampleOnSave && prev.hasSampleData) {
+        return {
+          ...prev,
+          vehicles: [saved],
+          activeVehicleId: saved.id,
+          hasSampleData: false,
+        };
+      }
       const exists = prev.vehicles.some((v) => v.id === saved.id);
       const vehicles = exists
         ? prev.vehicles.map((v) => (v.id === saved.id ? saved : v))
@@ -184,6 +187,8 @@ export function RawatMotorApp() {
         hasSampleData: exists ? prev.hasSampleData : false,
       };
     });
+    setReplaceSampleOnSave(false);
+    setActiveTab("overview");
   };
 
   const handleUpdateOdometer = (newOdometer: number, note?: string) => {
@@ -359,9 +364,7 @@ export function RawatMotorApp() {
               <div className="text-sm font-bold leading-tight text-text-primary">
                 RawatMotor
               </div>
-              <div className="text-[11px] text-text-muted">
-                Utilitas Perawatan
-              </div>
+              <div className="text-[11px] text-text-muted">v1.0 · mrfdl</div>
             </div>
           </div>
 
@@ -390,6 +393,7 @@ export function RawatMotorApp() {
               type="button"
               onClick={() => {
                 setEditingVehicle(null);
+                setReplaceSampleOnSave(false);
                 setVehicleModalOpen(true);
               }}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
@@ -422,6 +426,7 @@ export function RawatMotorApp() {
                 type="button"
                 onClick={() => {
                   setEditingVehicle(activeVehicle);
+                  setReplaceSampleOnSave(false);
                   setVehicleModalOpen(true);
                 }}
                 className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
@@ -436,16 +441,17 @@ export function RawatMotorApp() {
               type="button"
               onClick={() => {
                 setEditingVehicle(null);
+                setReplaceSampleOnSave(false);
                 setVehicleModalOpen(true);
               }}
               className="w-full rounded-lg border border-dashed border-border-studio py-2 text-xs font-medium text-text-secondary hover:border-accent hover:text-accent"
             >
-              + Daftarkan Motor Pertama
+              + Cek Motor Pertama
             </button>
           )}
         </div>
 
-        {/* 5 Navigation Menus */}
+        {/* 3 Core Navigation Menus */}
         <nav className="flex-1 space-y-1 p-3" aria-label="Menu utama">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -468,8 +474,10 @@ export function RawatMotorApp() {
           })}
         </nav>
 
-        {/* Backup Indicator & mrfdl Ecosystem Link */}
+        {/* Install PWA + Backup Indicator + mrfdl */}
         <div className="space-y-3 border-t border-border-studio p-4">
+          <InstallAppButton />
+
           <div className="flex items-start gap-2 rounded-lg border border-border-studio bg-bg-main p-2.5">
             <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
             <div className="text-[11px] leading-snug">
@@ -533,10 +541,12 @@ export function RawatMotorApp() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <InstallAppButton compact />
           <button
             type="button"
             onClick={() => {
               setEditingVehicle(null);
+              setReplaceSampleOnSave(false);
               setVehicleModalOpen(true);
             }}
             className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary"
@@ -562,21 +572,24 @@ export function RawatMotorApp() {
       {/* Main Content Area */}
       <main className="min-w-0 flex-1 pb-24 lg:ml-[248px] lg:pb-12">
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          {/* Sample Data Banner */}
+          {/* Demo Mode Banner */}
           {store.hasSampleData && (
             <div className="mb-5 flex flex-col justify-between gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 sm:flex-row sm:items-center">
               <div className="text-xs text-text-primary">
-                <strong className="font-semibold">Mode Data Contoh:</strong>{" "}
-                Anda sedang melihat simulasi{" "}
-                <em>Motor Harian — Matic 125cc</em> agar langsung memahami cara
-                kerja pelacakan.
+                <strong className="font-semibold">Mode Demo:</strong> Anda
+                melihat contoh <em>Motor Harian — Matic 125cc</em>. Siap cek
+                kondisi motor Anda sendiri dalam 30 detik?
               </div>
               <button
                 type="button"
-                onClick={handleClearSampleOrReset}
-                className="shrink-0 rounded-lg border border-accent bg-bg-card px-3 py-1.5 text-xs font-semibold text-accent hover:bg-accent hover:text-white"
+                onClick={() => {
+                  setEditingVehicle(null);
+                  setReplaceSampleOnSave(true);
+                  setVehicleModalOpen(true);
+                }}
+                className="shrink-0 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
               >
-                Mulai dari Kosong / Hapus Data Contoh
+                Isi Data Motor Saya
               </button>
             </div>
           )}
@@ -588,22 +601,23 @@ export function RawatMotorApp() {
                 <Wrench className="h-6 w-6" />
               </div>
               <h1 className="mt-4 text-lg font-bold text-text-primary">
-                Belum Ada Motor Terdaftar
+                Cek Kondisi Motor Anda dalam 30 Detik
               </h1>
               <p className="mx-auto mt-1.5 max-w-md text-xs text-text-muted">
-                Daftarkan sepeda motor Anda untuk membuat jadwal perawatan
-                standar pabrikan secara otomatis (Matic, Bebek, atau Sport).
+                Pilih tipe motor, masukkan odometer saat ini, dan odometer ganti
+                oli terakhir — jadwal seluruh komponen dihitung otomatis.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setEditingVehicle(null);
+                  setReplaceSampleOnSave(false);
                   setVehicleModalOpen(true);
                 }}
                 className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-accent px-5 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
               >
                 <Plus className="h-4 w-4" />
-                Tambah Motor Pertama
+                Mulai Cek Motor Saya
               </button>
             </div>
           ) : (
@@ -616,11 +630,7 @@ export function RawatMotorApp() {
                   healthScore={healthScore}
                   dailyKm={dailyKm}
                   isDynamicDailyKm={isDynamicDailyKm}
-                  averageKmPerLiter={fuelMetrics.averageKmPerLiter}
-                  upcomingCost60Days={upcomingCost60Days}
                   onUpdateOdometer={handleUpdateOdometer}
-                  onAddTrip={handleAddTrip}
-                  onDeleteTrip={handleDeleteTrip}
                   onQuickService={openQuickService}
                   onOpenWorkshopHandoff={() => setWorkshopHandoffOpen(true)}
                   onNavigateToComponents={() => setActiveTab("components")}
@@ -641,33 +651,22 @@ export function RawatMotorApp() {
               )}
 
               {activeTab === "history" && (
-                <ServiceHistoryView
+                <HistoryAndNotesView
                   key={activeVehicle.id}
                   vehicle={activeVehicle}
                   evaluations={evaluations}
                   healthScore={healthScore}
-                  onOpenMultiService={openMultiService}
-                  onDeleteServiceLog={handleDeleteServiceLog}
-                />
-              )}
-
-              {activeTab === "fuel" && (
-                <FuelLogView
-                  key={activeVehicle.id}
-                  currentOdometer={activeVehicle.currentOdometer}
-                  fuelLogs={activeVehicle.fuelLogs}
                   segments={fuelMetrics.segments}
                   averageKmPerLiter={fuelMetrics.averageKmPerLiter}
                   averageCostPerKm={fuelMetrics.averageCostPerKm}
-                  onAddFuelLog={handleAddFuelLog}
-                  onDeleteFuelLog={handleDeleteFuelLog}
-                />
-              )}
-
-              {activeTab === "insights" && (
-                <InsightsAndToolsView
                   monthlyExpenses={monthlyExpenses}
                   store={store}
+                  onOpenMultiService={openMultiService}
+                  onDeleteServiceLog={handleDeleteServiceLog}
+                  onAddTrip={handleAddTrip}
+                  onDeleteTrip={handleDeleteTrip}
+                  onAddFuelLog={handleAddFuelLog}
+                  onDeleteFuelLog={handleDeleteFuelLog}
                   onExportBackup={handleExportBackup}
                   onImportBackup={handleImportBackup}
                   onClearSampleOrReset={handleClearSampleOrReset}
@@ -678,9 +677,9 @@ export function RawatMotorApp() {
         </div>
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar */}
+      {/* Mobile Fixed Bottom Navigation Bar (3 Core Tabs) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border-studio bg-bg-card lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-border-studio bg-bg-card lg:hidden"
         aria-label="Navigasi bawah"
       >
         {NAV_ITEMS.map((item) => {
@@ -707,7 +706,10 @@ export function RawatMotorApp() {
         <VehicleModal
           key={editingVehicle?.id ?? "new-vehicle"}
           open={vehicleModalOpen}
-          onClose={() => setVehicleModalOpen(false)}
+          onClose={() => {
+            setVehicleModalOpen(false);
+            setReplaceSampleOnSave(false);
+          }}
           onSave={handleSaveVehicle}
           initialVehicle={editingVehicle}
         />

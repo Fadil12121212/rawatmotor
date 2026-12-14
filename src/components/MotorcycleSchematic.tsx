@@ -139,9 +139,9 @@ export function MotorcycleSchematic({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="space-y-4">
         {/* Interactive SVG Motorcycle Schematic */}
-        <div className="flex flex-col items-center justify-center rounded-xl border border-border-studio bg-bg-main p-4 lg:col-span-6">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-border-studio bg-bg-main p-4">
           <svg
             viewBox="0 0 420 230"
             className="h-52 w-full max-w-md select-none"
@@ -320,7 +320,7 @@ export function MotorcycleSchematic({
         </div>
 
         {/* Selected Zone Component Breakdown */}
-        <div className="flex flex-col justify-between rounded-xl border border-border-studio bg-bg-main p-4 lg:col-span-6">
+        <div className="flex flex-col justify-between rounded-xl border border-border-studio bg-bg-main p-4">
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-text-primary">

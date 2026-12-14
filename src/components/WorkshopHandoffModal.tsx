@@ -34,7 +34,11 @@ export function WorkshopHandoffModal({
   )[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      role="dialog"
+      aria-modal="true"
+    >
       <div className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-xl border border-border-studio bg-bg-card shadow-lg">
         <div className="flex items-center justify-between border-b border-border-studio bg-accent px-5 py-4 text-white rounded-t-xl">
           <div className="flex items-center gap-2.5">
@@ -155,7 +159,7 @@ export function WorkshopHandoffModal({
             className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
           >
             <Wrench className="h-3.5 w-3.5" />
-            Catat Hasil Servis
+            Tandai Sudah Diservis
           </button>
         </div>
       </div>
