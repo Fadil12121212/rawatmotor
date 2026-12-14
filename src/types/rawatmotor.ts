@@ -60,6 +60,17 @@ export interface OdometerPoint {
   note?: string;
 }
 
+export interface TripLog {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  distanceKm: number;
+  durationMinutes: number;
+  avgSpeedKmh: number;
+  startOdometer: number;
+  endOdometer: number;
+}
+
 export interface Vehicle {
   id: string;
   name: string;
@@ -72,6 +83,7 @@ export interface Vehicle {
   serviceLogs: ServiceLog[];
   fuelLogs: FuelLog[];
   odometerHistory: OdometerPoint[];
+  tripLogs?: TripLog[];
   createdAt: string;
 }
 

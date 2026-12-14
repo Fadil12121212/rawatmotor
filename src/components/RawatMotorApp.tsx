@@ -34,6 +34,7 @@ import {
   MaintenanceComponent,
   RawatMotorStore,
   ServiceLog,
+  TripLog,
   Vehicle,
 } from "@/types/rawatmotor";
 import { OverviewView } from "@/components/OverviewView";
@@ -43,6 +44,7 @@ import { FuelLogView } from "@/components/FuelLogView";
 import { InsightsAndToolsView } from "@/components/InsightsAndToolsView";
 import { VehicleModal } from "@/components/VehicleModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
+import { WorkshopHandoffModal } from "@/components/WorkshopHandoffModal";
 
 type NavTab = "overview" | "components" | "history" | "fuel" | "insights";
 
@@ -82,6 +84,7 @@ export function RawatMotorApp() {
   const [vehicleModalOpen, setVehicleModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
+  const [workshopHandoffOpen, setWorkshopHandoffOpen] = useState(false);
   const [preselectedComponentId, setPreselectedComponentId] = useState<
     string | null
   >(null);
@@ -260,6 +263,30 @@ export function RawatMotorApp() {
     updateActiveVehicle((v) => ({
       ...v,
       fuelLogs: v.fuelLogs.filter((l) => l.id !== logId),
+    }));
+  };
+
+  const handleAddTrip = (trip: TripLog) => {
+    updateActiveVehicle((v) => ({
+      ...v,
+      currentOdometer: Math.max(v.currentOdometer, trip.endOdometer),
+      tripLogs: [trip, ...(v.tripLogs ?? [])],
+      odometerHistory: [
+        ...v.odometerHistory,
+        {
+          id: `odo-${trip.id}`,
+          date: trip.date,
+          odometer: Math.max(v.currentOdometer, trip.endOdometer),
+          note: `Trip: ${trip.title} (+${trip.distanceKm} km)`,
+        },
+      ],
+    }));
+  };
+
+  const handleDeleteTrip = (tripId: string) => {
+    updateActiveVehicle((v) => ({
+      ...v,
+      tripLogs: (v.tripLogs ?? []).filter((t) => t.id !== tripId),
     }));
   };
 
@@ -592,7 +619,10 @@ export function RawatMotorApp() {
                   averageKmPerLiter={fuelMetrics.averageKmPerLiter}
                   upcomingCost60Days={upcomingCost60Days}
                   onUpdateOdometer={handleUpdateOdometer}
+                  onAddTrip={handleAddTrip}
+                  onDeleteTrip={handleDeleteTrip}
                   onQuickService={openQuickService}
+                  onOpenWorkshopHandoff={() => setWorkshopHandoffOpen(true)}
                   onNavigateToComponents={() => setActiveTab("components")}
                 />
               )}
@@ -692,6 +722,17 @@ export function RawatMotorApp() {
           currentOdometer={activeVehicle.currentOdometer}
           preselectedComponentId={preselectedComponentId}
           onSave={handleSaveServiceLog}
+        />
+      )}
+
+      {workshopHandoffOpen && activeVehicle && (
+        <WorkshopHandoffModal
+          open={workshopHandoffOpen}
+          onClose={() => setWorkshopHandoffOpen(false)}
+          vehicle={activeVehicle}
+          evaluations={evaluations}
+          dailyKm={dailyKm}
+          onOpenServiceRecord={openMultiService}
         />
       )}
     </div>

@@ -35,6 +35,7 @@ export function VehicleModal({
   const [dailyKmFallback, setDailyKmFallback] = useState(
     String(initialVehicle?.dailyKmFallback ?? 35)
   );
+  const [lastOilKm, setLastOilKm] = useState("");
   const [error, setError] = useState("");
 
   if (!open) return null;
@@ -73,6 +74,17 @@ export function VehicleModal({
       const id = `motor-${Date.now().toString(36)}-${Math.random()
         .toString(36)
         .slice(2, 6)}`;
+      const parsedLastOil = lastOilKm.trim()
+        ? Math.min(parsedOdo, Math.max(0, Math.round(Number(lastOilKm) || 0)))
+        : parsedOdo;
+      const presetComponents = createPresetComponents(
+        vehicleClass,
+        parsedOdo,
+        today
+      ).map((c) =>
+        c.name === "Oli Mesin" ? { ...c, lastServiceKm: parsedLastOil } : c
+      );
+
       onSave({
         id,
         name: trimmedName,
@@ -81,7 +93,7 @@ export function VehicleModal({
         year: parsedYear,
         currentOdometer: parsedOdo,
         dailyKmFallback: parsedDaily,
-        components: createPresetComponents(vehicleClass, parsedOdo, today),
+        components: presetComponents,
         serviceLogs: [],
         fuelLogs: [],
         odometerHistory: [
@@ -92,6 +104,7 @@ export function VehicleModal({
             note: "Odometer awal terdaftar",
           },
         ],
+        tripLogs: [],
         createdAt: today,
       });
     }
@@ -198,6 +211,22 @@ export function VehicleModal({
                 className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
               />
             </div>
+
+            {!isEditing && (
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-medium text-text-secondary">
+                  Odometer Ganti Oli Terakhir (opsional, km)
+                </label>
+                <input
+                  type="number"
+                  value={lastOilKm}
+                  onChange={(e) => setLastOilKm(e.target.value)}
+                  min={0}
+                  placeholder="Kosongkan jika baru saja ganti oli hari ini"
+                  className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                />
+              </div>
+            )}
           </div>
 
           {!isEditing && (

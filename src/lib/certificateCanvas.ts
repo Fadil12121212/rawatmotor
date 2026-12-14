@@ -259,3 +259,125 @@ export function generateMaintenanceCardPNG(
   link.href = canvas.toDataURL("image/png");
   link.click();
 }
+
+export function generateWearReceiptPNG(
+  vehicle: Vehicle,
+  evaluations: ComponentEvaluation[],
+  healthScore: number
+): void {
+  const sorted = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
+  const rowHeight = 42;
+  const width = 720;
+  const height = Math.max(760, 400 + sorted.length * rowHeight + 170);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  // Thermal Receipt Paper Background
+  ctx.fillStyle = "#F5F4F0";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(32, 32, width - 64, height - 64);
+  ctx.strokeStyle = "#DCD9D0";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(32, 32, width - 64, height - 64);
+
+  // Header
+  ctx.fillStyle = "#0F766E";
+  ctx.fillRect(32, 32, width - 64, 10);
+
+  ctx.fillStyle = "#18181B";
+  ctx.font = "bold 28px 'JetBrains Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("RAWATMOTOR · STRUK KEAUSAN", width / 2, 92);
+
+  ctx.fillStyle = "#52525B";
+  ctx.font = "500 15px 'JetBrains Mono', monospace";
+  ctx.fillText(
+    `${vehicle.name} · ${vehicle.plateNumber}`,
+    width / 2,
+    122
+  );
+  ctx.fillText(
+    `ODOMETER: ${formatNumber(vehicle.currentOdometer)} KM · TGL: ${formatDateID(
+      getTodayISO()
+    )}`,
+    width / 2,
+    148
+  );
+
+  // Dashed divider
+  ctx.strokeStyle = "#DCD9D0";
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(60, 174);
+  ctx.lineTo(width - 60, 174);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Column headers
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#71717A";
+  ctx.font = "bold 13px 'JetBrains Mono', monospace";
+  ctx.fillText("KOMPONEN", 60, 204);
+  ctx.textAlign = "right";
+  ctx.fillText("SISA UMUR", width - 60, 204);
+
+  // Rows
+  sorted.forEach((ev, idx) => {
+    const y = 242 + idx * rowHeight;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#18181B";
+    ctx.font = "500 15px 'JetBrains Mono', monospace";
+    ctx.fillText(truncateText(ctx, ev.component.name, 410), 60, y);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle =
+      ev.status === "Aman"
+        ? "#059669"
+        : ev.status === "Segera Ganti"
+        ? "#D97706"
+        : "#E11D48";
+    ctx.font = "bold 15px 'JetBrains Mono', monospace";
+    const rightText = `${ev.remainingPct}% (${ev.triggerLabel})`;
+    ctx.fillText(rightText, width - 60, y);
+  });
+
+  // Footer divider
+  const footerY = 242 + sorted.length * rowHeight + 16;
+  ctx.strokeStyle = "#DCD9D0";
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(60, footerY);
+  ctx.lineTo(width - 60, footerY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#18181B";
+  ctx.font = "bold 20px 'JetBrains Mono', monospace";
+  ctx.fillText("SKOR KESEHATAN MOTOR", 60, footerY + 46);
+  ctx.textAlign = "right";
+  ctx.fillStyle =
+    healthScore >= 75 ? "#059669" : healthScore >= 45 ? "#D97706" : "#E11D48";
+  ctx.fillText(`${healthScore}%`, width - 60, footerY + 46);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#71717A";
+  ctx.font = "500 13px 'JetBrains Mono', monospace";
+  ctx.fillText(
+    "RAWATMOTOR BY MRFDL · CATAT RUTIN, BERKENDARA TENANG",
+    width / 2,
+    height - 56
+  );
+
+  const link = document.createElement("a");
+  const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  link.download = `struk-keausan-${safeName}-${getTodayISO()}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}

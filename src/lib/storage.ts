@@ -167,6 +167,28 @@ function createSampleVehicle(): Vehicle {
       { id: "odo-3", date: d28Ago, odometer: 13100, note: "Cek rutin" },
       { id: "odo-4", date: today, odometer: 14350, note: "Posisi terkini" },
     ],
+    tripLogs: [
+      {
+        id: "trip-sample-1",
+        date: d10Ago,
+        title: "Komuter Kantor PP",
+        distanceKm: 28,
+        durationMinutes: 52,
+        avgSpeedKmh: 32.3,
+        startOdometer: 14095,
+        endOdometer: 14123,
+      },
+      {
+        id: "trip-sample-2",
+        date: d3Ago,
+        title: "Sunmori Lembang",
+        distanceKm: 64,
+        durationMinutes: 95,
+        avgSpeedKmh: 40.4,
+        startOdometer: 14271,
+        endOdometer: 14335,
+      },
+    ],
     createdAt: d75Ago,
   };
 }

@@ -198,6 +198,26 @@ export function calculateHealthScore(
   return totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 100;
 }
 
+export function isBrakeComponent(component: MaintenanceComponent): boolean {
+  const lower = component.name.toLowerCase();
+  return (
+    lower.includes("rem") ||
+    lower.includes("brake") ||
+    component.category === "Pengereman & Ban"
+  );
+}
+
+export function getCriticalBrakeAlerts(
+  evaluations: ComponentEvaluation[]
+): ComponentEvaluation[] {
+  return evaluations.filter(
+    (ev) =>
+      (ev.component.name.toLowerCase().includes("rem") ||
+        ev.component.name.toLowerCase().includes("brake")) &&
+      ev.remainingPct <= 20
+  );
+}
+
 export function calculateUpcomingCost60Days(
   evaluations: ComponentEvaluation[]
 ): number {

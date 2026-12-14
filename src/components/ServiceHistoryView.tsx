@@ -7,7 +7,10 @@ import {
   formatNumber,
   formatRupiah,
 } from "@/lib/calculations";
-import { generateMaintenanceCardPNG } from "@/lib/certificateCanvas";
+import {
+  generateMaintenanceCardPNG,
+  generateWearReceiptPNG,
+} from "@/lib/certificateCanvas";
 import { ComponentEvaluation, Vehicle } from "@/types/rawatmotor";
 
 interface ServiceHistoryViewProps {
@@ -69,12 +72,22 @@ export function ServiceHistoryView({
           <button
             type="button"
             onClick={() =>
+              generateWearReceiptPNG(vehicle, evaluations, healthScore)
+            }
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border-studio bg-bg-card px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-bg-secondary"
+          >
+            <Download className="h-4 w-4 text-accent" />
+            Struk Keausan (.PNG)
+          </button>
+          <button
+            type="button"
+            onClick={() =>
               generateMaintenanceCardPNG(vehicle, evaluations, healthScore)
             }
             className="inline-flex items-center gap-1.5 rounded-lg border border-border-studio bg-bg-card px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-bg-secondary"
           >
             <Download className="h-4 w-4 text-accent" />
-            Unduh Kartu Riwayat (.PNG)
+            Kartu Riwayat (.PNG)
           </button>
           <button
             type="button"
