@@ -163,7 +163,8 @@ export function GarageDashboard({
   const [odoInput, setOdoInput] = useState(
     String(activeVehicle.currentOdometer)
   );
-  const [showAllParts, setShowAllParts] = useState(false);
+  const [allPartsModalOpen, setAllPartsModalOpen] = useState(false);
+  const [drawerFilter, setDrawerFilter] = useState<string>("Semua");
   const [highlightedCategory, setHighlightedCategory] =
     useState<ComponentCategory | null>(null);
 
@@ -243,7 +244,38 @@ export function GarageDashboard({
     return base;
   }, [evaluations, highlightedCategory]);
 
-  const visibleEval = showAllParts ? sortedEval : sortedEval.slice(0, 3);
+  const visibleEval = sortedEval.slice(0, 3);
+
+  const drawerEval = useMemo(() => {
+    if (drawerFilter === "Semua") return sortedEval;
+    if (drawerFilter === "Perlu Servis") {
+      return sortedEval.filter((e) => e.status !== "Aman");
+    }
+    if (drawerFilter === "Pelumas") {
+      return sortedEval.filter((e) =>
+        e.component.name.toLowerCase().includes("oli")
+      );
+    }
+    if (drawerFilter === "Penggerak") {
+      return sortedEval.filter((e) => e.component.category === "CVT & Penggerak");
+    }
+    if (drawerFilter === "Mesin & Intake") {
+      return sortedEval.filter(
+        (e) =>
+          e.component.category === "Mesin & Pelumas" ||
+          e.component.category === "Pendingin & Mesin"
+      );
+    }
+    if (drawerFilter === "Rem & Kaki-Kaki") {
+      return sortedEval.filter(
+        (e) => e.component.category === "Pengereman & Ban"
+      );
+    }
+    if (drawerFilter === "Kelistrikan") {
+      return sortedEval.filter((e) => e.component.category === "Kelistrikan");
+    }
+    return sortedEval;
+  }, [sortedEval, drawerFilter]);
 
   const heroHotspots = useMemo(() => {
     const pickWorst = (cat: ComponentCategory) =>
@@ -697,12 +729,10 @@ export function GarageDashboard({
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => setShowAllParts((prev) => !prev)}
-          className="rounded-full border border-border-studio bg-bg-card px-4 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary"
+          onClick={() => setAllPartsModalOpen(true)}
+          className="rounded-full border border-border-studio bg-bg-card px-4 py-1.5 text-xs font-semibold text-text-secondary hover:border-accent hover:text-text-primary"
         >
-          {showAllParts
-            ? "Ringkas (3)"
-            : `Semua Komponen (${sortedEval.length})`}
+          Semua Sparepart ({sortedEval.length})
         </button>
         <button
           type="button"
@@ -710,9 +740,144 @@ export function GarageDashboard({
           className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-card px-4 py-1.5 text-xs font-semibold text-accent hover:border-accent"
         >
           <Plus className="h-3.5 w-3.5" />
-          Komponen
+          Tambah Sparepart Kustom
         </button>
       </div>
+
+      {/* All Spareparts Drawer / Modal */}
+      {allPartsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[88vh] w-full max-w-3xl flex-col rounded-2xl border border-border-studio bg-bg-card shadow-xl">
+            <div className="flex items-center justify-between border-b border-border-studio px-5 py-4">
+              <h3 className="text-sm font-bold text-text-primary">
+                Semua Sparepart ({sortedEval.length})
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAllPartsModalOpen(false);
+                    openAdjustModal();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white hover:bg-accent-hover"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Kustom
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAllPartsModalOpen(false)}
+                  className="rounded-lg p-1 text-text-muted hover:bg-bg-secondary"
+                  aria-label="Tutup daftar sparepart"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 border-b border-border-studio px-5 py-3">
+              {[
+                "Semua",
+                "Perlu Servis",
+                "Pelumas",
+                "Penggerak",
+                "Mesin & Intake",
+                "Rem & Kaki-Kaki",
+                "Kelistrikan",
+              ].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setDrawerFilter(cat)}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                    drawerFilter === cat
+                      ? "border-accent bg-accent text-white"
+                      : "border-border-studio bg-bg-main text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
+              {drawerEval.map((ev) => {
+                const c = ev.component;
+                return (
+                  <div
+                    key={c.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border-studio bg-bg-main p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <CategoryIcon category={c.category} />
+                        <span className="text-xs font-bold text-text-primary">
+                          {c.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAllPartsModalOpen(false);
+                            openAdjustModal(c);
+                          }}
+                          className="rounded p-1 text-text-muted hover:text-text-primary"
+                          aria-label={`Atur ${c.name}`}
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteComponent(c.id)}
+                          className="rounded p-1 text-text-muted hover:text-[#E11D48]"
+                          aria-label={`Hapus ${c.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAllPartsModalOpen(false);
+                            onQuickService(c.id);
+                          }}
+                          className="rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent-hover"
+                        >
+                          Catat Ganti
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="num-mono font-bold text-text-primary">
+                        {ev.kmRemaining <= 0
+                          ? `-${formatNumber(Math.abs(ev.kmRemaining))} km`
+                          : `${formatNumber(ev.kmRemaining)} km`}
+                      </span>
+                      <span className="num-mono font-semibold text-text-muted">
+                        {ev.remainingPct}%
+                      </span>
+                    </div>
+
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-bg-secondary">
+                      <div
+                        className={`h-full rounded-full ${getStatusBarColor(
+                          ev.status
+                        )}`}
+                        style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Adjust / Add Custom Component Modal */}
       {lifespanModalOpen && (

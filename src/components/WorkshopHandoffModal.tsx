@@ -253,6 +253,16 @@ export function WorkshopHandoffModal({
                     {vehicle.specs.sparkPlug}
                   </div>
                 </div>
+                {vehicle.specs.fuelOrBatterySpec && (
+                  <div className="sm:col-span-3">
+                    <span className="text-[11px] text-text-muted">
+                      Kapasitas Tangki / Baterai
+                    </span>
+                    <div className="num-mono font-bold text-text-primary">
+                      {vehicle.specs.fuelOrBatterySpec}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -38,14 +38,18 @@ const AREAS: AreaDef[] = [
     label: "Mesin",
     defaultPos: { x: 46, y: 58 },
     matches: (name, cat) =>
-      cat === "Mesin & Pelumas" && !name.toLowerCase().includes("filter udara"),
+      cat === "Mesin & Pelumas" &&
+      !name.toLowerCase().includes("filter udara") &&
+      !name.toLowerCase().includes("filter bensin"),
   },
   {
     id: "radiator",
     label: "Radiator",
     defaultPos: { x: 56, y: 52 },
     matches: (name, cat) =>
-      cat === "Pendingin & Mesin" || name.toLowerCase().includes("filter udara"),
+      cat === "Pendingin & Mesin" ||
+      name.toLowerCase().includes("filter udara") ||
+      name.toLowerCase().includes("filter bensin"),
   },
   {
     id: "aki",
@@ -55,7 +59,7 @@ const AREAS: AreaDef[] = [
   },
   {
     id: "rem",
-    label: "Rem & Ban",
+    label: "Rem & Kaki-Kaki",
     defaultPos: { x: 70, y: 72 },
     matches: (_name, cat) => cat === "Pengereman & Ban",
   },

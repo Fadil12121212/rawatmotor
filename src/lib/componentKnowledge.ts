@@ -7,6 +7,36 @@ export interface ComponentKnowledge {
 export function getComponentKnowledge(name: string): ComponentKnowledge {
   const lower = name.toLowerCase();
 
+  if (lower.includes("oli samping")) {
+    return {
+      mainFunction:
+        "Melumasi piston, dinding silinder, dan kruk as mesin 2-tak yang ikut terbakar di ruang bakar.",
+      physicalCheck:
+        "Intip gelas ukur atau tangki oli samping; pastikan selang pompa oli (OLS) bebas gelembung udara.",
+      wearSymptoms:
+        "Asap knalpot hilang sama sekali (berbahaya, risiko piston macet/seized) atau tarikan terasa kering.",
+    };
+  }
+  if (lower.includes("oli transmisi")) {
+    return {
+      mainFunction:
+        "Melumasi gir rasio dan pelat kopling basah pada mesin 2-tak agar perpindahan gigi mulus.",
+      physicalCheck:
+        "Periksa kaca intip atau baut cek level di bak kopling kanan; pastikan tidak bercampur air (warna putih susu).",
+      wearSymptoms:
+        "Oper gigi terasa keras, netral susah dicari, atau kopling berbunyi kasar.",
+    };
+  }
+  if (lower.includes("oli reducer") || lower.includes("gardan ev")) {
+    return {
+      mainFunction:
+        "Melumasi gir reduksi pada motor listrik tipe mid-drive agar putaran motor senyap dan dingin.",
+      physicalCheck:
+        "Periksa area boks reducer di belakang motor penggerak apakah ada rembesan oli dari seal poros.",
+      wearSymptoms:
+        "Muncul suara dengungan mekanis lebih keras saat akselerasi atau deselerasi.",
+    };
+  }
   if (lower.includes("oli mesin")) {
     return {
       mainFunction:
@@ -17,7 +47,17 @@ export function getComponentKnowledge(name: string): ComponentKnowledge {
         "Suara mesin kasar, tarikan terasa berat saat panas, atau volume oli menyusut drastis.",
     };
   }
-  if (lower.includes("oli gardan")) {
+  if (lower.includes("filter oli")) {
+    return {
+      mainFunction:
+        "Menyaring gram logam dan kotoran dari sirkulasi oli sebelum masuk kembali ke komponen presisi mesin.",
+      physicalCheck:
+        "Periksa rumah filter oli di sisi blok mesin apakah ada rembesan pada O-ring atau tutupnya.",
+      wearSymptoms:
+        "Sirkulasi oli terhambat saat RPM tinggi sehingga mesin cepat panas.",
+    };
+  }
+  if (lower.includes("oli gardan") || lower.includes("oli hub")) {
     return {
       mainFunction:
         "Melumasi gigi reduksi di poros roda belakang motor matic agar bebas aus.",
@@ -37,6 +77,26 @@ export function getComponentKnowledge(name: string): ComponentKnowledge {
         "Tarikan awal bergetar (gredek) terutama saat macet atau menanjak.",
     };
   }
+  if (lower.includes("kampas ganda")) {
+    return {
+      mainFunction:
+        "Menghubungkan putaran puli belakang ke mangkok kopling CVT saat motor mulai berakselerasi.",
+      physicalCheck:
+        "Saat boks CVT dibuka, cek ketebalan tapak kampas ganda (minimal 1,5 mm) dan cek warna mangkok kopling.",
+      wearSymptoms:
+        "Gredek parah saat angkatan awal, selip saat menanjak, atau bau gosong dari area CVT.",
+    };
+  }
+  if (lower.includes("penggerak ev")) {
+    return {
+      mainFunction:
+        "Menyalurkan torsi instan motor listrik mid-drive ke roda belakang dengan senyap.",
+      physicalCheck:
+        "Periksa kelenturan belt/rantai EV dan cek apakah ada serabut retak di pinggir sabuk.",
+      wearSymptoms:
+        "Bunyi berdecit atau sentakan kasar saat memutar tuas gas.",
+    };
+  }
   if (lower.includes("v-belt") || lower.includes("roller")) {
     return {
       mainFunction:
@@ -45,6 +105,16 @@ export function getComponentKnowledge(name: string): ComponentKnowledge {
         "Saat servis CVT, tekuk V-belt ke arah luar untuk melihat retakan rambut di sela gerigi dan cek bentuk roller.",
       wearSymptoms:
         "Top speed turun, akselerasi lambat, bunyi berdecit, atau risiko putus di jalan.",
+    };
+  }
+  if (lower.includes("rantai keteng") || lower.includes("cam chain")) {
+    return {
+      mainFunction:
+        "Menghubungkan putaran kruk as dan noken as agar buka-tutup klep selalu sinkron.",
+      physicalCheck:
+        "Dengarkan suara dari sisi kiri/kanan blok silinder saat mesin stasioner (idle).",
+      wearSymptoms:
+        "Muncul bunyi berisik 'kricik-kricik' logam dari blok silinder saat langsam atau turun gas.",
     };
   }
   if (lower.includes("rantai") || lower.includes("gir")) {
@@ -87,6 +157,26 @@ export function getComponentKnowledge(name: string): ComponentKnowledge {
         "Motor terasa licin saat hujan, setang bergetar, atau ban belakang membuang saat menikung.",
     };
   }
+  if (lower.includes("komstir") || lower.includes("bearing")) {
+    return {
+      mainFunction:
+        "Menjaga kemudi setang berbelok mulus dan putaran poros roda bebas goyang.",
+      physicalCheck:
+        "Standar tengah motor lalu goyang roda depan maju-mundur dan putar setang perlahan apakah ada jeda/macet di tengah.",
+      wearSymptoms:
+        "Setang terasa berat atau 'nyangkut' di posisi lurus, dan bunyi 'gluduk' saat mengerem di jalan berlubang.",
+    };
+  }
+  if (lower.includes("sokbreker") || lower.includes("suspensi")) {
+    return {
+      mainFunction:
+        "Meredam guncangan jalan agar ban tetap menapak aspal dan menjaga kestabilan pengereman.",
+      physicalCheck:
+        "Usap as tabung shock depan dengan tisu bersih; pastikan tidak ada jejak oli basah atau seal karet retak.",
+      wearSymptoms:
+        "Shock depan terasa jedug/mentok saat mengerem keras atau motor limbung di tikungan.",
+    };
+  }
   if (lower.includes("radiator") || lower.includes("coolant")) {
     return {
       mainFunction:
@@ -105,6 +195,66 @@ export function getComponentKnowledge(name: string): ComponentKnowledge {
         "Buka penutup boks filter udara; elemen kertas yang kotor berwarna hitam pekat dan lembap oleh oli.",
       wearSymptoms:
         "Konsumsi BBM menjadi boros, tarikan atas terasa berat, atau knalpot mengeluarkan asap hitam.",
+    };
+  }
+  if (lower.includes("filter bensin")) {
+    return {
+      mainFunction:
+        "Menyaring endapan kotoran dan karat tangki sebelum bahan bakar dipompa ke injektor.",
+      physicalCheck:
+        "Cek tekanan fuel pump di bengkel bila tarikan atas sering tersendat saat tangki hampir kosong.",
+      wearSymptoms:
+        "Mesin brebet atau mati mendadak saat menanjak dan RPM tinggi.",
+    };
+  }
+  if (lower.includes("throttle") || lower.includes("injektor")) {
+    return {
+      mainFunction:
+        "Mengatur bukaan udara dan pengabutan bahan bakar presisi ke ruang bakar.",
+      physicalCheck:
+        "Perhatikan kestabilan putaran langsam (idle) saat mesin sudah hangat.",
+      wearSymptoms:
+        "Langsam naik-turun, brebet di bukaan gas tipis, atau konsumsi BBM lebih boros.",
+    };
+  }
+  if (lower.includes("klep")) {
+    return {
+      mainFunction:
+        "Menjaga celah katup masuk dan buang sesuai spesifikasi pabrikan untuk kompresi optimal.",
+      physicalCheck:
+        "Dengarkan suara kepala silinder dan cek kerataan tenaga di putaran bawah hingga atas.",
+      wearSymptoms:
+        "Bunyi tik-tik nyaring di kepala silinder, susah hidup saat dingin, atau mesin mudah mati saat lepas gas.",
+    };
+  }
+  if (lower.includes("karburator")) {
+    return {
+      mainFunction:
+        "Mencampur bahan bakar dan udara secara mekanis melalui spuyer pilot jet & main jet.",
+      physicalCheck:
+        "Periksa mangkuk karburator dari rembesan bensin dan pastikan skep gas kembali mulus.",
+      wearSymptoms:
+        "Bensin banjir menetes dari selang pembuangan atau mesin brebet di putaran bawah.",
+    };
+  }
+  if (lower.includes("kips") || lower.includes("knalpot")) {
+    return {
+      mainFunction:
+        "Membersihkan kerak karbon oli samping pada katup daya (Super KIPS/YPVS) dan leher knalpot 2-tak.",
+      physicalCheck:
+        "Rasakan apakah tendangan tenaga di atas 7.000 RPM terbuka lancar tanpa tertahan.",
+      wearSymptoms:
+        "Tenaga atas tertahan/ngempos karena mekanisme katup daya macet oleh kerak karbon.",
+    };
+  }
+  if (lower.includes("bms") || lower.includes("baterai lithium")) {
+    return {
+      mainFunction:
+        "Menjaga keseimbangan sel baterai lithium EV dan memastikan soket arus tinggi bebas korosi.",
+      physicalCheck:
+        "Periksa pin konektor pengisian dan soket baterai di bagasi dari bekas panas/leleh atau debu lembap.",
+      wearSymptoms:
+        "Persentase baterai turun mendadak (drop), pengisian tidak sampai 100%, atau muncul kode error BMS.",
     };
   }
   if (lower.includes("aki")) {

@@ -1,8 +1,15 @@
-export type VehicleClass =
+export type VehicleCategory =
   | "matic-air"
   | "matic-liquid"
+  | "matic-europe"
   | "bebek"
-  | "sport-liquid";
+  | "sport-naked"
+  | "trail-dual"
+  | "2-tak"
+  | "motor-listrik"
+  | "sport-liquid"; // legacy alias for backward compatibility
+
+export type VehicleClass = VehicleCategory;
 
 export type PaintColorId =
   | "teal"
@@ -80,6 +87,9 @@ export interface TripLog {
 }
 
 export interface BikeSpecs {
+  ccOrWatt?: string;
+  coolingSystem?: string;
+  driveType?: string;
   engineOilVolume: string;
   gearOilVolume: string;
   coolantVolume: string;
@@ -87,6 +97,7 @@ export interface BikeSpecs {
   rearTire: string;
   tirePressure: string;
   sparkPlug: string;
+  fuelOrBatterySpec?: string;
 }
 
 export interface PinPosition {

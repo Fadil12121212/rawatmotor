@@ -24,7 +24,12 @@ export function BikeStage({
   className = "max-h-[280px] w-full",
 }: BikeStageProps) {
   const paint = getPaintSwatch(paintColor);
-  const isSport = vehicleClass === "sport-liquid";
+  const isSport =
+    vehicleClass === "sport-naked" ||
+    vehicleClass === "sport-liquid" ||
+    vehicleClass === "2-tak";
+  const isTrail = vehicleClass === "trail-dual";
+  const isVespa = vehicleClass === "matic-europe";
   const isBebek = vehicleClass === "bebek";
 
   return (
@@ -177,7 +182,7 @@ export function BikeStage({
             strokeWidth="6.5"
             strokeLinecap="round"
           />
-          {!isSport && !isBebek ? (
+          {!isSport && !isBebek && !isTrail ? (
             <path
               d="M 128 248 C 128 232, 154 224, 202 224 C 220 224, 230 234, 228 248 C 226 260, 208 266, 180 266 C 152 266, 128 262, 128 248 Z"
               fill="#D4D4D8"
@@ -245,11 +250,15 @@ export function BikeStage({
             opacity={xray ? 0.22 : 1}
             className="transition-opacity duration-300"
           >
-            {isSport ? (
-              /* Sport / Naked Tank & Fairing Silhouette */
+            {isSport || isTrail ? (
+              /* Sport / Trail Tank & Fairing Silhouette */
               <>
                 <path
-                  d="M 94 148 C 130 144, 174 152, 212 162 L 268 124 C 296 116, 336 126, 354 152 L 324 204 L 258 212 L 208 184 L 114 174 Z"
+                  d={
+                    isTrail
+                      ? "M 92 144 C 132 140, 178 144, 214 148 L 270 118 C 304 114, 336 126, 356 146 L 322 178 L 258 192 L 208 178 L 112 164 Z"
+                      : "M 94 148 C 130 144, 174 152, 212 162 L 268 124 C 296 116, 336 126, 354 152 L 324 204 L 258 212 L 208 184 L 114 174 Z"
+                  }
                   fill={paint.hex}
                   stroke="#18181B"
                   strokeWidth="2.2"
@@ -260,6 +269,30 @@ export function BikeStage({
                   fill="#27272A"
                   stroke="#18181B"
                   strokeWidth="2"
+                />
+              </>
+            ) : isVespa ? (
+              /* Rounded Classic Vespa Silhouette */
+              <>
+                <path
+                  d="M 96 154 C 118 128, 174 134, 208 176 L 234 220 L 188 220 C 148 214, 108 196, 96 154 Z"
+                  fill={paint.hex}
+                  stroke="#18181B"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M 220 208 L 288 214 L 298 230 L 216 230 Z"
+                  fill="#27272A"
+                  stroke="#18181B"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M 284 106 C 314 102, 340 120, 344 166 L 298 216 L 280 212 L 286 146 Z"
+                  fill={paint.hex}
+                  stroke="#18181B"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
                 />
               </>
             ) : (

@@ -40,27 +40,51 @@ export interface VehicleClassMeta {
 export const VEHICLE_CLASSES: VehicleClassMeta[] = [
   {
     id: "matic-air",
-    label: "Matic Air-Cooled",
+    label: "Matic Air-Cooled 110–125cc",
     shortLabel: "Matic Udara",
     examples: "BeAT, Scoopy, Genio, Mio M3, Fazzio",
   },
   {
     id: "matic-liquid",
-    label: "Matic Liquid-Cooled",
+    label: "Matic / Maxi Liquid-Cooled 125–250cc+",
     shortLabel: "Matic Radiator",
-    examples: "Vario 125/160, PCX, ADV, NMAX, Aerox, Lexi",
+    examples: "Vario 125/160, PCX, ADV, NMAX, Aerox, XMAX",
+  },
+  {
+    id: "matic-europe",
+    label: "Matic Eropa / Vespa & Piaggio",
+    shortLabel: "Matic Eropa",
+    examples: "Vespa Sprint, Primavera, LX 125, GTS 150",
   },
   {
     id: "bebek",
-    label: "Bebek / Underbone",
-    shortLabel: "Bebek",
-    examples: "Supra X 125, Revo, Jupiter Z1, Vega",
+    label: "Bebek / Underbone 4-Tak",
+    shortLabel: "Bebek 4-Tak",
+    examples: "Supra X 125, Revo X, Jupiter Z1, MX King",
   },
   {
-    id: "sport-liquid",
-    label: "Sport / Kopling Liquid-Cooled",
-    shortLabel: "Sport Radiator",
-    examples: "CBR150R, CB150R, R15, Vixion, Satria FU, GSX",
+    id: "sport-naked",
+    label: "Sport, Naked & Klasik 4-Tak",
+    shortLabel: "Sport / Naked",
+    examples: "CB150R, CBR150R, R15, Vixion, XSR 155, W175",
+  },
+  {
+    id: "trail-dual",
+    label: "Trail & Dual-Purpose",
+    shortLabel: "Trail",
+    examples: "CRF150L, KLX 150, WR155R, D-Tracker",
+  },
+  {
+    id: "2-tak",
+    label: "Motor 2-Tak / 2-Stroke",
+    shortLabel: "2-Tak",
+    examples: "Ninja 150 R/RR, RX-King, F1ZR, Satria 120R",
+  },
+  {
+    id: "motor-listrik",
+    label: "Motor Listrik / EV",
+    shortLabel: "Motor Listrik",
+    examples: "Alva Cervo, Polytron Fox-R, Gesits, Honda EM1 e:",
   },
 ];
 
@@ -81,6 +105,13 @@ interface ComponentPresetItem {
   estimatedCost: number;
 }
 
+export interface PresetOptions {
+  hasLiquidCooling?: boolean;
+  hasOilFilter?: boolean;
+  isMidDriveEv?: boolean;
+  isBeltOrChainEv?: boolean;
+}
+
 const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   {
     key: "oli-mesin",
@@ -92,7 +123,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   },
   {
     key: "oli-gardan",
-    name: "Oli Gardan / Transmisi",
+    name: "Oli Gardan",
     category: "Mesin & Pelumas",
     intervalKm: 7500,
     intervalMonths: 6,
@@ -100,7 +131,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   },
   {
     key: "servis-cvt",
-    name: "Servis & Bersih Ruang CVT",
+    name: "Servis & Gemuk CVT",
     category: "CVT & Penggerak",
     intervalKm: 8000,
     intervalMonths: 8,
@@ -113,6 +144,14 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
     intervalKm: 8000,
     intervalMonths: 8,
     estimatedCost: 25000,
+  },
+  {
+    key: "throttle-injektor",
+    name: "Throttle Body & Injektor",
+    category: "Mesin & Pelumas",
+    intervalKm: 12000,
+    intervalMonths: 12,
+    estimatedCost: 75000,
   },
   {
     key: "filter-udara",
@@ -139,12 +178,52 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
     estimatedCost: 60000,
   },
   {
+    key: "setel-klep",
+    name: "Setel Klep",
+    category: "Mesin & Pelumas",
+    intervalKm: 16000,
+    intervalMonths: 16,
+    estimatedCost: 65000,
+  },
+  {
+    key: "ban-belakang",
+    name: "Ban Belakang",
+    category: "Pengereman & Ban",
+    intervalKm: 18000,
+    intervalMonths: 20,
+    estimatedCost: 245000,
+  },
+  {
+    key: "ban-depan",
+    name: "Ban Depan",
+    category: "Pengereman & Ban",
+    intervalKm: 20000,
+    intervalMonths: 24,
+    estimatedCost: 215000,
+  },
+  {
     key: "aki-mf",
-    name: "Aki / Baterai MF",
+    name: "Aki MF 12V",
     category: "Kelistrikan",
     intervalKm: 20000,
     intervalMonths: 20,
     estimatedCost: 230000,
+  },
+  {
+    key: "oli-sokbreker",
+    name: "Oli Sokbreker Depan",
+    category: "Pengereman & Ban",
+    intervalKm: 20000,
+    intervalMonths: 24,
+    estimatedCost: 85000,
+  },
+  {
+    key: "vbelt-roller",
+    name: "V-Belt & Roller Set",
+    category: "CVT & Penggerak",
+    intervalKm: 24000,
+    intervalMonths: 24,
+    estimatedCost: 185000,
   },
   {
     key: "minyak-rem",
@@ -155,20 +234,36 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
     estimatedCost: 35000,
   },
   {
-    key: "vbelt-roller",
-    name: "V-Belt & Roller CVT Set",
-    category: "CVT & Penggerak",
+    key: "filter-bensin",
+    name: "Filter Bensin",
+    category: "Mesin & Pelumas",
     intervalKm: 24000,
     intervalMonths: 24,
-    estimatedCost: 185000,
+    estimatedCost: 55000,
   },
   {
-    key: "ban-set",
-    name: "Ban Depan & Belakang",
+    key: "komstir-bearing",
+    name: "Komstir & Bearing Roda",
     category: "Pengereman & Ban",
-    intervalKm: 22000,
+    intervalKm: 25000,
     intervalMonths: 24,
-    estimatedCost: 450000,
+    estimatedCost: 160000,
+  },
+  {
+    key: "kampas-ganda",
+    name: "Kampas Ganda CVT",
+    category: "CVT & Penggerak",
+    intervalKm: 30000,
+    intervalMonths: 30,
+    estimatedCost: 195000,
+  },
+  {
+    key: "rantai-keteng",
+    name: "Rantai Keteng / Cam Chain",
+    category: "Mesin & Pelumas",
+    intervalKm: 36000,
+    intervalMonths: 36,
+    estimatedCost: 220000,
   },
 ];
 
@@ -181,183 +276,481 @@ const COOLANT_ITEM: ComponentPresetItem = {
   estimatedCost: 45000,
 };
 
-const BEBEK_PRESETS: ComponentPresetItem[] = [
-  {
-    key: "oli-mesin",
-    name: "Oli Mesin",
-    category: "Mesin & Pelumas",
-    intervalKm: 2500,
-    intervalMonths: 2,
-    estimatedCost: 65000,
-  },
-  {
-    key: "busi",
-    name: "Busi Standar",
-    category: "Kelistrikan",
-    intervalKm: 8000,
-    intervalMonths: 8,
-    estimatedCost: 25000,
-  },
-  {
-    key: "filter-udara",
-    name: "Filter Udara",
-    category: "Mesin & Pelumas",
-    intervalKm: 14000,
-    intervalMonths: 12,
-    estimatedCost: 55000,
-  },
-  {
-    key: "kampas-rem-depan",
-    name: "Kampas Rem Depan",
-    category: "Pengereman & Ban",
-    intervalKm: 14000,
-    intervalMonths: 14,
-    estimatedCost: 65000,
-  },
-  {
-    key: "kampas-rem-belakang",
-    name: "Kampas Rem Belakang",
-    category: "Pengereman & Ban",
-    intervalKm: 16000,
-    intervalMonths: 16,
-    estimatedCost: 60000,
-  },
-  {
-    key: "rantai-gir",
-    name: "Rantai & Gir Set",
-    category: "CVT & Penggerak",
-    intervalKm: 18000,
-    intervalMonths: 18,
-    estimatedCost: 180000,
-  },
-  {
-    key: "aki-mf",
-    name: "Aki / Baterai MF",
-    category: "Kelistrikan",
-    intervalKm: 20000,
-    intervalMonths: 20,
-    estimatedCost: 230000,
-  },
-  {
-    key: "minyak-rem",
-    name: "Minyak Rem DOT 3/4",
-    category: "Pengereman & Ban",
-    intervalKm: 24000,
-    intervalMonths: 24,
-    estimatedCost: 35000,
-  },
-  {
-    key: "ban-set",
-    name: "Ban Depan & Belakang",
-    category: "Pengereman & Ban",
-    intervalKm: 22000,
-    intervalMonths: 24,
-    estimatedCost: 450000,
-  },
-];
+const OIL_FILTER_ITEM: ComponentPresetItem = {
+  key: "filter-oli",
+  name: "Filter Oli Mesin",
+  category: "Mesin & Pelumas",
+  intervalKm: 8000,
+  intervalMonths: 8,
+  estimatedCost: 45000,
+};
 
-const SPORT_LIQUID_PRESETS: ComponentPresetItem[] = [
-  {
-    key: "oli-mesin",
-    name: "Oli Mesin",
-    category: "Mesin & Pelumas",
-    intervalKm: 2500,
-    intervalMonths: 2,
-    estimatedCost: 75000,
-  },
-  {
-    key: "busi",
-    name: "Busi Standar",
-    category: "Kelistrikan",
-    intervalKm: 8000,
-    intervalMonths: 8,
-    estimatedCost: 30000,
-  },
-  {
-    key: "filter-udara",
-    name: "Filter Udara",
-    category: "Mesin & Pelumas",
-    intervalKm: 14000,
-    intervalMonths: 12,
-    estimatedCost: 65000,
-  },
-  COOLANT_ITEM,
-  {
-    key: "kampas-rem-depan",
-    name: "Kampas Rem Depan",
-    category: "Pengereman & Ban",
-    intervalKm: 14000,
-    intervalMonths: 14,
-    estimatedCost: 70000,
-  },
-  {
-    key: "kampas-rem-belakang",
-    name: "Kampas Rem Belakang",
-    category: "Pengereman & Ban",
-    intervalKm: 16000,
-    intervalMonths: 16,
-    estimatedCost: 65000,
-  },
-  {
-    key: "rantai-gir",
-    name: "Rantai & Gir Set",
-    category: "CVT & Penggerak",
-    intervalKm: 18000,
-    intervalMonths: 18,
-    estimatedCost: 195000,
-  },
-  {
-    key: "aki-mf",
-    name: "Aki / Baterai MF",
-    category: "Kelistrikan",
-    intervalKm: 20000,
-    intervalMonths: 20,
-    estimatedCost: 240000,
-  },
-  {
-    key: "minyak-rem",
-    name: "Minyak Rem DOT 3/4",
-    category: "Pengereman & Ban",
-    intervalKm: 24000,
-    intervalMonths: 24,
-    estimatedCost: 35000,
-  },
-  {
-    key: "ban-set",
-    name: "Ban Depan & Belakang",
-    category: "Pengereman & Ban",
-    intervalKm: 22000,
-    intervalMonths: 24,
-    estimatedCost: 520000,
-  },
-  {
-    key: "kampas-kopling",
-    name: "Kampas Kopling Set",
-    category: "CVT & Penggerak",
-    intervalKm: 28000,
-    intervalMonths: 28,
-    estimatedCost: 250000,
-  },
-];
+function buildMaticEuropePresets(options?: PresetOptions): ComponentPresetItem[] {
+  const list = MATIC_AIR_PRESETS.map((item) => {
+    if (item.key === "oli-mesin") {
+      return { ...item, intervalKm: 4000, intervalMonths: 4, estimatedCost: 145000 };
+    }
+    if (item.key === "oli-gardan") {
+      return {
+        ...item,
+        name: "Oli Hub / Gardan",
+        intervalKm: 8000,
+        intervalMonths: 8,
+        estimatedCost: 45000,
+      };
+    }
+    if (item.key === "servis-cvt") {
+      return {
+        ...item,
+        name: "Roller & Slider CVT",
+        intervalKm: 12000,
+        intervalMonths: 12,
+        estimatedCost: 165000,
+      };
+    }
+    if (item.key === "vbelt-roller") {
+      return {
+        ...item,
+        name: "V-Belt Eropa",
+        intervalKm: 20000,
+        intervalMonths: 24,
+        estimatedCost: 420000,
+      };
+    }
+    return item;
+  });
+
+  list.splice(1, 0, {
+    ...OIL_FILTER_ITEM,
+    intervalKm: 4000,
+    intervalMonths: 4,
+    estimatedCost: 95000,
+  });
+
+  if (options?.hasLiquidCooling) {
+    list.push(COOLANT_ITEM);
+  }
+  return list;
+}
+
+function buildManualFourStrokePresets(
+  category: "bebek" | "sport-naked" | "trail-dual",
+  options?: PresetOptions
+): ComponentPresetItem[] {
+  const isTrail = category === "trail-dual";
+  const isSport = category === "sport-naked" || isTrail;
+
+  const items: ComponentPresetItem[] = [
+    {
+      key: "oli-mesin",
+      name: "Oli Mesin",
+      category: "Mesin & Pelumas",
+      intervalKm: 2500,
+      intervalMonths: 2,
+      estimatedCost: isSport ? 90000 : 65000,
+    },
+    {
+      key: "busi",
+      name: "Busi Standar",
+      category: "Kelistrikan",
+      intervalKm: 8000,
+      intervalMonths: 8,
+      estimatedCost: isSport ? 35000 : 25000,
+    },
+    {
+      key: "throttle-injektor",
+      name: "Throttle Body & Injektor",
+      category: "Mesin & Pelumas",
+      intervalKm: 12000,
+      intervalMonths: 12,
+      estimatedCost: 75000,
+    },
+    {
+      key: "filter-udara",
+      name: "Filter Udara",
+      category: "Mesin & Pelumas",
+      intervalKm: isTrail ? 8000 : 14000,
+      intervalMonths: isTrail ? 8 : 12,
+      estimatedCost: isTrail ? 85000 : 55000,
+    },
+    {
+      key: "kampas-rem-depan",
+      name: "Kampas Rem Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 14000,
+      intervalMonths: 14,
+      estimatedCost: 70000,
+    },
+    {
+      key: "kampas-rem-belakang",
+      name: "Kampas Rem Belakang",
+      category: "Pengereman & Ban",
+      intervalKm: 16000,
+      intervalMonths: 16,
+      estimatedCost: 65000,
+    },
+    {
+      key: "setel-klep",
+      name: "Setel Klep",
+      category: "Mesin & Pelumas",
+      intervalKm: 16000,
+      intervalMonths: 16,
+      estimatedCost: 75000,
+    },
+    {
+      key: "rantai-gir",
+      name: "Rantai & Gir Set",
+      category: "CVT & Penggerak",
+      intervalKm: isTrail ? 14000 : 18000,
+      intervalMonths: isTrail ? 14 : 18,
+      estimatedCost: isTrail ? 260000 : 195000,
+    },
+    {
+      key: "oli-sokbreker",
+      name: isTrail
+        ? "Oli Sokbreker & Link Suspensi"
+        : "Oli Sokbreker Depan",
+      category: "Pengereman & Ban",
+      intervalKm: isTrail ? 15000 : 20000,
+      intervalMonths: isTrail ? 18 : 24,
+      estimatedCost: isTrail ? 140000 : 95000,
+    },
+    {
+      key: "ban-belakang",
+      name: "Ban Belakang",
+      category: "Pengereman & Ban",
+      intervalKm: 18000,
+      intervalMonths: 20,
+      estimatedCost: isSport ? 380000 : 240000,
+    },
+    {
+      key: "ban-depan",
+      name: "Ban Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 20000,
+      intervalMonths: 24,
+      estimatedCost: isSport ? 320000 : 210000,
+    },
+    {
+      key: "aki-mf",
+      name: "Aki MF 12V",
+      category: "Kelistrikan",
+      intervalKm: 20000,
+      intervalMonths: 20,
+      estimatedCost: 240000,
+    },
+    {
+      key: "minyak-rem",
+      name: "Minyak Rem DOT 3/4",
+      category: "Pengereman & Ban",
+      intervalKm: 24000,
+      intervalMonths: 24,
+      estimatedCost: 35000,
+    },
+    {
+      key: "filter-bensin",
+      name: "Filter Bensin",
+      category: "Mesin & Pelumas",
+      intervalKm: 24000,
+      intervalMonths: 24,
+      estimatedCost: 60000,
+    },
+    {
+      key: "komstir-bearing",
+      name: "Komstir & Bearing Roda",
+      category: "Pengereman & Ban",
+      intervalKm: 25000,
+      intervalMonths: 24,
+      estimatedCost: 170000,
+    },
+    {
+      key: "kampas-kopling",
+      name: "Kampas Kopling Set",
+      category: "CVT & Penggerak",
+      intervalKm: 28000,
+      intervalMonths: 28,
+      estimatedCost: 250000,
+    },
+    {
+      key: "rantai-keteng",
+      name: "Rantai Keteng / Cam Chain",
+      category: "Mesin & Pelumas",
+      intervalKm: 36000,
+      intervalMonths: 36,
+      estimatedCost: 230000,
+    },
+  ];
+
+  if (options?.hasOilFilter || isSport) {
+    items.splice(1, 0, OIL_FILTER_ITEM);
+  }
+  if (options?.hasLiquidCooling) {
+    items.splice(3, 0, COOLANT_ITEM);
+  }
+
+  return items;
+}
+
+function buildTwoStrokePresets(options?: PresetOptions): ComponentPresetItem[] {
+  const items: ComponentPresetItem[] = [
+    {
+      key: "oli-samping",
+      name: "Oli Samping 2T",
+      category: "Mesin & Pelumas",
+      intervalKm: 900,
+      intervalMonths: 1,
+      estimatedCost: 55000,
+    },
+    {
+      key: "oli-transmisi-2t",
+      name: "Oli Transmisi / Kopling 2T",
+      category: "Mesin & Pelumas",
+      intervalKm: 6000,
+      intervalMonths: 6,
+      estimatedCost: 75000,
+    },
+    {
+      key: "busi-2t",
+      name: "Busi 2T",
+      category: "Kelistrikan",
+      intervalKm: 6000,
+      intervalMonths: 6,
+      estimatedCost: 35000,
+    },
+    {
+      key: "filter-udara-busa",
+      name: "Filter Udara Busa",
+      category: "Mesin & Pelumas",
+      intervalKm: 8000,
+      intervalMonths: 8,
+      estimatedCost: 45000,
+    },
+    {
+      key: "karburator-2t",
+      name: "Pembersihan Karburator",
+      category: "Mesin & Pelumas",
+      intervalKm: 8000,
+      intervalMonths: 8,
+      estimatedCost: 65000,
+    },
+    {
+      key: "katup-knalpot-2t",
+      name: "Kerak Knalpot & Super KIPS/YPVS",
+      category: "Mesin & Pelumas",
+      intervalKm: 10000,
+      intervalMonths: 12,
+      estimatedCost: 125000,
+    },
+    {
+      key: "kampas-rem-depan",
+      name: "Kampas Rem Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 14000,
+      intervalMonths: 14,
+      estimatedCost: 65000,
+    },
+    {
+      key: "kampas-rem-belakang",
+      name: "Kampas Rem Belakang",
+      category: "Pengereman & Ban",
+      intervalKm: 16000,
+      intervalMonths: 16,
+      estimatedCost: 60000,
+    },
+    {
+      key: "rantai-gir",
+      name: "Rantai & Gir Set",
+      category: "CVT & Penggerak",
+      intervalKm: 16000,
+      intervalMonths: 16,
+      estimatedCost: 210000,
+    },
+    {
+      key: "kampas-kopling",
+      name: "Kampas Kopling Set",
+      category: "CVT & Penggerak",
+      intervalKm: 24000,
+      intervalMonths: 24,
+      estimatedCost: 230000,
+    },
+    {
+      key: "ban-belakang",
+      name: "Ban Belakang",
+      category: "Pengereman & Ban",
+      intervalKm: 18000,
+      intervalMonths: 20,
+      estimatedCost: 290000,
+    },
+    {
+      key: "ban-depan",
+      name: "Ban Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 20000,
+      intervalMonths: 24,
+      estimatedCost: 250000,
+    },
+    {
+      key: "komstir-bearing",
+      name: "Komstir & Bearing Roda",
+      category: "Pengereman & Ban",
+      intervalKm: 25000,
+      intervalMonths: 24,
+      estimatedCost: 165000,
+    },
+    {
+      key: "aki-12v",
+      name: "Aki 12V",
+      category: "Kelistrikan",
+      intervalKm: 20000,
+      intervalMonths: 20,
+      estimatedCost: 210000,
+    },
+  ];
+
+  if (options?.hasLiquidCooling) {
+    items.splice(3, 0, COOLANT_ITEM);
+  }
+  return items;
+}
+
+function buildElectricVehiclePresets(
+  options?: PresetOptions
+): ComponentPresetItem[] {
+  const items: ComponentPresetItem[] = [
+    {
+      key: "bms-baterai",
+      name: "Inspeksi Baterai Lithium & BMS",
+      category: "Kelistrikan",
+      intervalKm: 10000,
+      intervalMonths: 12,
+      estimatedCost: 75000,
+    },
+    {
+      key: "kampas-rem-depan",
+      name: "Kampas Rem Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 14000,
+      intervalMonths: 14,
+      estimatedCost: 70000,
+    },
+    {
+      key: "kampas-rem-belakang",
+      name: "Kampas Rem Belakang",
+      category: "Pengereman & Ban",
+      intervalKm: 16000,
+      intervalMonths: 16,
+      estimatedCost: 65000,
+    },
+    {
+      key: "ban-belakang",
+      name: "Ban Belakang",
+      category: "Pengereman & Ban",
+      intervalKm: 18000,
+      intervalMonths: 20,
+      estimatedCost: 270000,
+    },
+    {
+      key: "ban-depan",
+      name: "Ban Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 20000,
+      intervalMonths: 24,
+      estimatedCost: 230000,
+    },
+    {
+      key: "oli-sokbreker",
+      name: "Oli Sokbreker Depan",
+      category: "Pengereman & Ban",
+      intervalKm: 20000,
+      intervalMonths: 24,
+      estimatedCost: 90000,
+    },
+    {
+      key: "minyak-rem",
+      name: "Minyak Rem DOT 4",
+      category: "Pengereman & Ban",
+      intervalKm: 24000,
+      intervalMonths: 24,
+      estimatedCost: 40000,
+    },
+    {
+      key: "komstir-bearing",
+      name: "Komstir & Bearing Roda",
+      category: "Pengereman & Ban",
+      intervalKm: 25000,
+      intervalMonths: 24,
+      estimatedCost: 165000,
+    },
+  ];
+
+  if (options?.isMidDriveEv !== false) {
+    items.splice(1, 0, {
+      key: "oli-reducer-ev",
+      name: "Oli Reducer / Gardan EV",
+      category: "Mesin & Pelumas",
+      intervalKm: 10000,
+      intervalMonths: 12,
+      estimatedCost: 45000,
+    });
+  }
+
+  if (options?.isBeltOrChainEv !== false) {
+    items.splice(2, 0, {
+      key: "penggerak-ev",
+      name: "V-Belt / Rantai Penggerak EV",
+      category: "CVT & Penggerak",
+      intervalKm: 20000,
+      intervalMonths: 24,
+      estimatedCost: 280000,
+    });
+  }
+
+  return items;
+}
 
 export function createPresetComponents(
   vehicleClass: VehicleClass,
   currentOdometer: number,
-  referenceDate: string
+  referenceDate: string,
+  options?: PresetOptions
 ): MaintenanceComponent[] {
   let base: ComponentPresetItem[];
+
   switch (vehicleClass) {
     case "matic-air":
       base = MATIC_AIR_PRESETS;
       break;
     case "matic-liquid":
-      base = [...MATIC_AIR_PRESETS, COOLANT_ITEM];
+      base = [...MATIC_AIR_PRESETS];
+      base.splice(2, 0, COOLANT_ITEM);
+      if (options?.hasOilFilter) {
+        base.splice(1, 0, OIL_FILTER_ITEM);
+      }
+      break;
+    case "matic-europe":
+      base = buildMaticEuropePresets(options);
       break;
     case "bebek":
-      base = BEBEK_PRESETS;
+      base = buildManualFourStrokePresets("bebek", options);
       break;
+    case "sport-naked":
     case "sport-liquid":
-      base = SPORT_LIQUID_PRESETS;
+      base = buildManualFourStrokePresets("sport-naked", {
+        hasLiquidCooling:
+          vehicleClass === "sport-liquid"
+            ? true
+            : options?.hasLiquidCooling ?? true,
+        hasOilFilter: options?.hasOilFilter ?? true,
+      });
+      break;
+    case "trail-dual":
+      base = buildManualFourStrokePresets("trail-dual", options);
+      break;
+    case "2-tak":
+      base = buildTwoStrokePresets(options);
+      break;
+    case "motor-listrik":
+      base = buildElectricVehiclePresets(options);
       break;
   }
 
@@ -378,13 +771,23 @@ export function createSmartPresetComponents(
   vehicleClass: VehicleClass,
   currentOdometer: number,
   lastOilKm: number,
-  referenceDate: string
+  referenceDate: string,
+  options?: PresetOptions
 ): MaintenanceComponent[] {
-  const base = createPresetComponents(vehicleClass, currentOdometer, referenceDate);
+  const base = createPresetComponents(
+    vehicleClass,
+    currentOdometer,
+    referenceDate,
+    options
+  );
   const safeLastOil = Math.min(currentOdometer, Math.max(0, lastOilKm));
 
   return base.map((comp) => {
-    if (comp.name === "Oli Mesin") {
+    if (
+      comp.name === "Oli Mesin" ||
+      comp.name === "Oli Samping 2T" ||
+      comp.name === "Oli Reducer / Gardan EV"
+    ) {
       return {
         ...comp,
         lastServiceKm: safeLastOil,
@@ -395,7 +798,6 @@ export function createSmartPresetComponents(
       return { ...comp, lastServiceKm: 0 };
     }
 
-    // Realistic cycle estimate for other components based on current odometer
     const completedCycles = Math.floor(currentOdometer / comp.intervalKm);
     const estimatedLastKm =
       completedCycles > 0
@@ -438,8 +840,8 @@ export const SYMPTOM_GUIDES: SymptomGuideItem[] = [
     symptom: "Tarikan awal bergetar / gredek di motor matic",
     category: "CVT & Penggerak",
     possibleCauses: [
-      "Mangkok kopling ganda (clutch housing) kotor oleh debu kampas",
-      "Roller CVT sudah peyang atau aus tidak merata",
+      "Mangkok kopling ganda kotor oleh debu kampas",
+      "Roller CVT peyang atau aus tidak merata",
       "Kampas ganda mulai tipis atau mengeras",
     ],
     recommendedAction:
@@ -452,11 +854,11 @@ export const SYMPTOM_GUIDES: SymptomGuideItem[] = [
     category: "Pengereman & Ban",
     possibleCauses: [
       "Kampas rem sudah tipis mendekati batas aus",
-      "Debu/kotoran menempel pada piringan cakram atau tromol",
-      "Minyak rem sudah tua dan mengandung uap air (masuk angin)",
+      "Debu/kotoran menempel pada cakram atau tromol",
+      "Minyak rem tua mengandung uap air",
     ],
     recommendedAction:
-      "Periksa ketebalan kampas rem depan & belakang segera; kuras/ganti minyak rem DOT 3/4 bila warna sudah gelap.",
+      "Periksa ketebalan kampas rem depan & belakang segera; kuras minyak rem DOT 3/4 bila sudah gelap.",
     urgency: "Segera",
   },
   {
@@ -464,12 +866,12 @@ export const SYMPTOM_GUIDES: SymptomGuideItem[] = [
     symptom: "Starter elektrik lemah / klakson redup saat pagi hari",
     category: "Kelistrikan",
     possibleCauses: [
-      "Tegangan aki MF turun di bawah 12,2V (usia pakai > 18 bulan)",
+      "Tegangan aki MF turun di bawah 12,2V",
       "Terminal aki kotor atau kendor",
-      "Busi kotor sehingga pembakaran awal membutuhkan putaran lebih lama",
+      "Busi kotor sehingga pengapian awal lemah",
     ],
     recommendedAction:
-      "Cek voltase aki (ideal 12,5V–12,8V mesin mati). Bersihkan kepala aki dan pertimbangkan ganti aki MF baru.",
+      "Cek voltase aki (ideal 12,5V–12,8V). Bersihkan kepala aki dan pertimbangkan ganti aki MF baru.",
     urgency: "Periksa",
   },
   {
@@ -477,12 +879,12 @@ export const SYMPTOM_GUIDES: SymptomGuideItem[] = [
     symptom: "Suara mesin kasar & tarikan terasa berat saat panas",
     category: "Mesin & Pelumas",
     possibleCauses: [
-      "Oli mesin sudah encer atau volumenya menyusut karena lewat interval",
-      "Filter udara tersumbat debu sehingga campuran udara-BBM terlalu kaya",
-      "Busi aus menyebabkan pengapian tidak optimal",
+      "Oli mesin sudah encer atau volumenya menyusut",
+      "Filter udara tersumbat debu",
+      "Busi aus menyebabkan pembakaran tidak optimal",
     ],
     recommendedAction:
-      "Segera ganti oli mesin dan periksa filter udara. Pastikan tidak menunda melebihi 2.500 km.",
+      "Segera ganti oli mesin dan periksa filter udara.",
     urgency: "Segera",
   },
   {
@@ -490,25 +892,12 @@ export const SYMPTOM_GUIDES: SymptomGuideItem[] = [
     symptom: "Indikator suhu menyala atau kipas radiator terus berputar",
     category: "Pendingin & Mesin",
     possibleCauses: [
-      "Air radiator (coolant) di tabung reservoir habis atau berkurang",
+      "Air radiator (coolant) di tangki reservoir berkurang",
       "Sirip radiator tertutup lumpur/kotoran",
       "Thermostat atau tutup radiator melemah",
     ],
     recommendedAction:
-      "Matikan mesin, tunggu dingin, lalu periksa level coolant di reservoir. Tambah atau kuras coolant tiap 15.000 km.",
-    urgency: "Segera",
-  },
-  {
-    id: "oleng-tikungan",
-    symptom: "Motor terasa goyang / membuang saat menikung atau jalan basah",
-    category: "Pengereman & Ban",
-    possibleCauses: [
-      "Tekanan angin ban kurang (depan < 28 psi, belakang < 32 psi)",
-      "Alur ban sudah rata (botak) atau ban mengeras karena usia",
-      "Bearing roda atau komstir mulai oblak",
-    ],
-    recommendedAction:
-      "Cek tekanan angin ban minimal seminggu sekali dan periksa indikator keausan TWI pada ban.",
+      "Matikan mesin, tunggu dingin, lalu periksa level coolant di reservoir.",
     urgency: "Segera",
   },
 ];
