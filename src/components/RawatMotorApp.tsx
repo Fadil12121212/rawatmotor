@@ -631,6 +631,8 @@ export function RawatMotorApp() {
                   dailyKm={dailyKm}
                   isDynamicDailyKm={isDynamicDailyKm}
                   onUpdateOdometer={handleUpdateOdometer}
+                  onAddTrip={handleAddTrip}
+                  onDeleteTrip={handleDeleteTrip}
                   onQuickService={openQuickService}
                   onOpenWorkshopHandoff={() => setWorkshopHandoffOpen(true)}
                   onNavigateToComponents={() => setActiveTab("components")}

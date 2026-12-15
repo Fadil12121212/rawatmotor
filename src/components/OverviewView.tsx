@@ -7,16 +7,21 @@ import {
   Download,
   Gauge,
   Plus,
+  Route,
   ShieldAlert,
+  Trash2,
   Wrench,
 } from "lucide-react";
 import {
+  createUniqueId,
+  formatDateID,
   formatNumber,
   formatRupiah,
   getCriticalBrakeAlerts,
+  getTodayISO,
 } from "@/lib/calculations";
 import { generateWearReceiptPNG } from "@/lib/certificateCanvas";
-import { ComponentEvaluation, Vehicle } from "@/types/rawatmotor";
+import { ComponentEvaluation, TripLog, Vehicle } from "@/types/rawatmotor";
 import {
   StatusBadge,
   getStatusBarColor,
@@ -31,6 +36,8 @@ interface OverviewViewProps {
   dailyKm: number;
   isDynamicDailyKm: boolean;
   onUpdateOdometer: (newOdometer: number, note?: string) => void;
+  onAddTrip: (trip: TripLog) => void;
+  onDeleteTrip: (tripId: string) => void;
   onQuickService: (componentId: string) => void;
   onOpenWorkshopHandoff: () => void;
   onNavigateToComponents: () => void;
@@ -43,6 +50,8 @@ export function OverviewView({
   dailyKm,
   isDynamicDailyKm,
   onUpdateOdometer,
+  onAddTrip,
+  onDeleteTrip,
   onQuickService,
   onOpenWorkshopHandoff,
   onNavigateToComponents,
@@ -52,6 +61,9 @@ export function OverviewView({
     number | null
   >(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [tripTitle, setTripTitle] = useState("");
+  const [tripDistance, setTripDistance] = useState("");
+  const [tripDuration, setTripDuration] = useState("");
 
   const overdueCount = evaluations.filter(
     (e) => e.status === "Terlewat"
@@ -64,6 +76,37 @@ export function OverviewView({
   const nearestPriorities = [...evaluations]
     .sort((a, b) => b.maxRatio - a.maxRatio)
     .slice(0, 4);
+
+  const recentTrips = [...(vehicle.tripLogs ?? [])]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.endOdometer - a.endOdometer)
+    .slice(0, 4);
+
+  const handleTripSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const dist = Math.max(1, Math.round(Number(tripDistance) || 0));
+    const dur = Math.max(1, Math.round(Number(tripDuration) || 1));
+    if (dist <= 0) return;
+
+    const avgSpeed = Math.round((dist / (dur / 60)) * 10) / 10;
+    const startOdo = vehicle.currentOdometer;
+    const endOdo = startOdo + dist;
+
+    onAddTrip({
+      id: createUniqueId("trip"),
+      date: getTodayISO(),
+      title: tripTitle.trim() || "Perjalanan Harian",
+      distanceKm: dist,
+      durationMinutes: dur,
+      avgSpeedKmh: avgSpeed,
+      startOdometer: startOdo,
+      endOdometer: endOdo,
+    });
+
+    setOdoInput(String(endOdo));
+    setTripTitle("");
+    setTripDistance("");
+    setTripDuration("");
+  };
 
   const verdict =
     healthScore >= 75
@@ -365,6 +408,89 @@ export function OverviewView({
           </section>
         </div>
       </div>
+
+      {/* Trip Logger */}
+      <section className="rounded-xl border border-border-studio bg-bg-card p-5">
+        <div className="mb-3 flex items-center gap-2">
+          <Route className="h-4 w-4 text-accent" />
+          <div>
+            <h2 className="text-sm font-semibold text-text-primary">
+              Trip Logger
+            </h2>
+            <p className="text-xs text-text-muted">
+              Catat rute, jarak, &amp; durasi untuk otomatis memperbarui
+              odometer dan kecepatan rata-rata.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleTripSubmit}
+          className="grid grid-cols-1 gap-2.5 sm:grid-cols-12"
+        >
+          <input
+            type="text"
+            value={tripTitle}
+            onChange={(e) => setTripTitle(e.target.value)}
+            placeholder="Nama rute (misal: Komuter Kantor / Sunmori)"
+            className="rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent sm:col-span-5"
+          />
+          <input
+            type="number"
+            value={tripDistance}
+            onChange={(e) => setTripDistance(e.target.value)}
+            min={1}
+            placeholder="Jarak (km)"
+            className="num-mono rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent sm:col-span-3"
+            required
+          />
+          <input
+            type="number"
+            value={tripDuration}
+            onChange={(e) => setTripDuration(e.target.value)}
+            min={1}
+            placeholder="Durasi (menit)"
+            className="num-mono rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent sm:col-span-2"
+            required
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:bg-accent-hover sm:col-span-2"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Catat Trip
+          </button>
+        </form>
+
+        {recentTrips.length > 0 && (
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {recentTrips.map((trip) => (
+              <div
+                key={trip.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs"
+              >
+                <div>
+                  <div className="font-semibold text-text-primary">
+                    {trip.title}
+                  </div>
+                  <div className="num-mono mt-0.5 text-[11px] text-text-muted">
+                    {formatDateID(trip.date)} · {trip.distanceKm} km ·{" "}
+                    {trip.durationMinutes} mnt · {trip.avgSpeedKmh} km/j
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDeleteTrip(trip.id)}
+                  className="rounded p-1 text-text-muted hover:bg-[#E11D48]/10 hover:text-[#E11D48]"
+                  aria-label={`Hapus trip ${trip.title}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
