@@ -88,6 +88,11 @@ export interface TripLog {
 
 export interface BikeSpecs {
   ccOrWatt?: string;
+  ccOrPower?: string;
+  engineConfig?: string;
+  compressionRatio?: string;
+  recommendedRon?: string;
+  oilSpec?: string;
   coolingSystem?: string;
   driveType?: string;
   engineOilVolume: string;
@@ -96,8 +101,12 @@ export interface BikeSpecs {
   frontTire: string;
   rearTire: string;
   tirePressure: string;
+  tirePressureSolo?: string;
+  tirePressurePillion?: string;
   sparkPlug: string;
+  batterySpec?: string;
   fuelOrBatterySpec?: string;
+  fuelOrBatteryCapacity?: string;
 }
 
 export interface PinPosition {
@@ -116,6 +125,7 @@ export interface Vehicle {
   pinPositions?: Record<string, PinPosition>;
   stnkAnnualExpiry?: string; // YYYY-MM-DD
   stnkFiveYearExpiry?: string; // YYYY-MM-DD
+  simExpiry?: string; // YYYY-MM-DD
   annualTaxEstimate?: number;
   year: number;
   currentOdometer: number;

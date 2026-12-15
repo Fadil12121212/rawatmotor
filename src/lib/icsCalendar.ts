@@ -109,12 +109,32 @@ export function buildStnkIcsContent(vehicle: Vehicle): string {
     );
   }
 
+  if (vehicle.simExpiry) {
+    lines.push(
+      ...buildVEvent({
+        uid: `sim-c-${vehicle.id}-${toIcsDate(
+          vehicle.simExpiry
+        )}@rawatmotor.mrfdl`,
+        stamp,
+        dateISO: vehicle.simExpiry,
+        summary: `Perpanjangan SIM C · ${vehicle.name}`,
+        description: `Batas masa berlaku SIM C pengendara ${vehicle.name} (${vehicle.plateNumber}).\nSiapkan KTP asli, SIM C lama, dan perpanjang sebelum tanggal berakhir.`,
+      })
+    );
+  }
+
   lines.push("END:VCALENDAR", "");
   return lines.join("\r\n");
 }
 
 export function downloadStnkReminderIcs(vehicle: Vehicle): void {
-  if (!vehicle.stnkAnnualExpiry && !vehicle.stnkFiveYearExpiry) return;
+  if (
+    !vehicle.stnkAnnualExpiry &&
+    !vehicle.stnkFiveYearExpiry &&
+    !vehicle.simExpiry
+  ) {
+    return;
+  }
   const content = buildStnkIcsContent(vehicle);
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);

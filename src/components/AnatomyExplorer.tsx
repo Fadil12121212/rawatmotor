@@ -391,12 +391,25 @@ export function AnatomyExplorer({
                     {knowledge.wearSymptoms}
                   </span>
                 </div>
+                <div>
+                  <span className="font-semibold text-text-primary">
+                    Tips Pabrikan:{" "}
+                  </span>
+                  <span className="text-text-secondary">
+                    {knowledge.oemTips}
+                  </span>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-border-studio pt-3">
-                <span className="num-mono text-xs font-semibold text-text-secondary">
-                  Est. {formatRupiah(focusedEval.component.estimatedCost)}
-                </span>
+              <div className="flex items-center justify-between gap-2 border-t border-border-studio pt-3">
+                <div className="flex flex-col">
+                  <span className="num-mono text-xs font-semibold text-text-secondary">
+                    Est. {formatRupiah(focusedEval.component.estimatedCost)}
+                  </span>
+                  <span className="num-mono text-[10px] text-text-muted">
+                    Pasaran: {knowledge.estimatedCostRange}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => onQuickService(focusedEval.component.id)}

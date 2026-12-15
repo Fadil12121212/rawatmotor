@@ -204,17 +204,27 @@ export function WorkshopHandoffModal({
             />
           </div>
 
-          {/* Technical Specs (Oil, Tires, Pressure, Spark Plug) */}
+          {/* Technical Specs (OEM: Oil, Tires, Pressure, Spark Plug, Battery, RON) */}
           {vehicle.specs && (
             <div className="rounded-xl border border-border-studio bg-bg-main p-3.5">
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Spesifikasi Teknis Pabrikan
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                  Spesifikasi Teknis Pabrikan
+                </span>
+                {(vehicle.specs.ccOrPower || vehicle.specs.engineConfig) && (
+                  <span className="num-mono text-[11px] font-semibold text-accent">
+                    {[vehicle.specs.ccOrPower, vehicle.specs.engineConfig]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-3">
                 <div>
                   <span className="text-[11px] text-text-muted">Oli Mesin</span>
                   <div className="num-mono font-bold text-text-primary">
                     {vehicle.specs.engineOilVolume}
+                    {vehicle.specs.oilSpec ? ` (${vehicle.specs.oilSpec})` : ""}
                   </div>
                 </div>
                 <div>
@@ -241,10 +251,13 @@ export function WorkshopHandoffModal({
                 </div>
                 <div>
                   <span className="text-[11px] text-text-muted">
-                    Tekanan Angin
+                    Tekanan (Solo / Bonceng)
                   </span>
                   <div className="num-mono font-bold text-text-primary">
-                    {vehicle.specs.tirePressure}
+                    {vehicle.specs.tirePressureSolo &&
+                    vehicle.specs.tirePressurePillion
+                      ? `${vehicle.specs.tirePressureSolo} · ${vehicle.specs.tirePressurePillion}`
+                      : vehicle.specs.tirePressure}
                   </div>
                 </div>
                 <div>
@@ -253,13 +266,39 @@ export function WorkshopHandoffModal({
                     {vehicle.specs.sparkPlug}
                   </div>
                 </div>
-                {vehicle.specs.fuelOrBatterySpec && (
-                  <div className="sm:col-span-3">
+                {vehicle.specs.recommendedRon && (
+                  <div>
                     <span className="text-[11px] text-text-muted">
-                      Kapasitas Tangki / Baterai
+                      BBM / Kompresi
                     </span>
                     <div className="num-mono font-bold text-text-primary">
-                      {vehicle.specs.fuelOrBatterySpec}
+                      {vehicle.specs.recommendedRon}
+                      {vehicle.specs.compressionRatio &&
+                      vehicle.specs.compressionRatio !== "-"
+                        ? ` (${vehicle.specs.compressionRatio})`
+                        : ""}
+                    </div>
+                  </div>
+                )}
+                {vehicle.specs.batterySpec && (
+                  <div>
+                    <span className="text-[11px] text-text-muted">
+                      Aki / Baterai
+                    </span>
+                    <div className="num-mono font-bold text-text-primary">
+                      {vehicle.specs.batterySpec}
+                    </div>
+                  </div>
+                )}
+                {(vehicle.specs.fuelOrBatteryCapacity ||
+                  vehicle.specs.fuelOrBatterySpec) && (
+                  <div>
+                    <span className="text-[11px] text-text-muted">
+                      Kapasitas Tangki / Daya
+                    </span>
+                    <div className="num-mono font-bold text-text-primary">
+                      {vehicle.specs.fuelOrBatteryCapacity ||
+                        vehicle.specs.fuelOrBatterySpec}
                     </div>
                   </div>
                 )}

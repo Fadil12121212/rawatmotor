@@ -39,7 +39,7 @@ import { TripShareStudio } from "@/components/TripShareStudio";
 import { VehicleModal } from "@/components/VehicleModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
 import { WorkshopHandoffModal } from "@/components/WorkshopHandoffModal";
-import { IntervalGuideModal } from "@/components/IntervalGuideModal";
+import { MotorGuideModal } from "@/components/MotorGuideModal";
 import { PhotoUploadModal } from "@/components/PhotoUploadModal";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
@@ -644,7 +644,7 @@ export function RawatMotorApp() {
         />
       )}
 
-      <IntervalGuideModal
+      <MotorGuideModal
         open={intervalGuideOpen}
         onClose={() => setIntervalGuideOpen(false)}
       />

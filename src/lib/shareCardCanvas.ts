@@ -1,4 +1,10 @@
-import { formatDateID, formatNumber, getTodayISO } from "@/lib/calculations";
+import {
+  calculateHealthScore,
+  formatDateID,
+  formatNumber,
+  formatRupiah,
+  getTodayISO,
+} from "@/lib/calculations";
 import { getPaintSwatch } from "@/lib/presets";
 import { ComponentEvaluation, TripLog, Vehicle } from "@/types/rawatmotor";
 
@@ -8,7 +14,8 @@ export type ShareCardFormat =
   | "transparent-sticker"
   | "route-decal"
   | "wear-receipt"
-  | "transparent-wear-receipt";
+  | "transparent-wear-receipt"
+  | "sertifikat-rawat";
 
 export interface TripWearLine {
   name: string;
@@ -71,6 +78,8 @@ export function renderShareCardCanvas(
       ? 1920
       : format === "wear-receipt" || format === "transparent-wear-receipt"
       ? 1380
+      : format === "sertifikat-rawat"
+      ? 1350
       : 1080;
 
   const dpr = 2;
@@ -265,6 +274,300 @@ export function renderShareCardCanvas(
     return;
   }
 
+  // 7. SERTIFIKAT RIWAYAT RAWAT (1080x1350 Warm Stone)
+  if (format === "sertifikat-rawat") {
+    ctx.fillStyle = "#F5F4F0";
+    ctx.fillRect(0, 0, width, height);
+
+    const cx = 56;
+    const cy = 56;
+    const cw = width - 112;
+    const ch = height - 112;
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, cw, ch, 32);
+    ctx.fill();
+    ctx.strokeStyle = "#DCD9D0";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Top accent bar
+    ctx.fillStyle = paint.hex;
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, cw, 16, [32, 32, 0, 0]);
+    ctx.fill();
+
+    // Header
+    ctx.fillStyle = "#0F766E";
+    ctx.font = "800 22px 'JetBrains Mono', monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("RAWATMOTOR · SERTIFIKAT RIWAYAT RAWAT", cx + 48, cy + 72);
+
+    ctx.fillStyle = "#71717A";
+    ctx.font = "600 20px 'JetBrains Mono', monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(
+      `NO. CERT-${receiptNo} · ${formatDateID(getTodayISO()).toUpperCase()}`,
+      cx + cw - 48,
+      cy + 72
+    );
+
+    // Divider
+    ctx.strokeStyle = "#ECEAE3";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + 48, cy + 98);
+    ctx.lineTo(cx + cw - 48, cy + 98);
+    ctx.stroke();
+
+    // Vehicle Hero Section (Photo + Identity + Score)
+    const photoBoxX = cx + 48;
+    const photoBoxY = cy + 126;
+    const photoBoxW = 340;
+    const photoBoxH = 240;
+
+    ctx.fillStyle = "#ECEAE3";
+    ctx.beginPath();
+    ctx.roundRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH, 20);
+    ctx.fill();
+
+    if (photoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH, 20);
+      ctx.clip();
+      const pad = 12;
+      const maxW = photoBoxW - pad * 2;
+      const maxH = photoBoxH - pad * 2;
+      const scale = Math.min(maxW / photoImg.width, maxH / photoImg.height);
+      const dw = photoImg.width * scale;
+      const dh = photoImg.height * scale;
+      ctx.drawImage(
+        photoImg,
+        photoBoxX + (photoBoxW - dw) / 2,
+        photoBoxY + (photoBoxH - dh) / 2,
+        dw,
+        dh
+      );
+      ctx.restore();
+    } else {
+      ctx.fillStyle = paint.hex;
+      ctx.beginPath();
+      ctx.roundRect(photoBoxX + 120, photoBoxY + 60, 100, 100, 22);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "800 36px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("RM", photoBoxX + 170, photoBoxY + 122);
+      ctx.fillStyle = "#71717A";
+      ctx.font = "600 16px 'JetBrains Mono', monospace";
+      ctx.fillText(vehicle.plateNumber, photoBoxX + 170, photoBoxY + 195);
+    }
+
+    const infoX = photoBoxX + photoBoxW + 36;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 38px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(vehicle.name.slice(0, 22), infoX, photoBoxY + 42);
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = "600 20px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `${vehicle.plateNumber} · TAHUN ${vehicle.year}`,
+      infoX,
+      photoBoxY + 78
+    );
+
+    ctx.fillStyle = "#71717A";
+    ctx.font = "700 16px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("ODOMETER TERAKHIR", infoX, photoBoxY + 126);
+
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 44px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `${formatNumber(vehicle.currentOdometer)} km`,
+      infoX,
+      photoBoxY + 172
+    );
+
+    const healthScore = calculateHealthScore(evaluations);
+    const verdictColor =
+      healthScore >= 75 ? "#059669" : healthScore >= 45 ? "#D97706" : "#E11D48";
+    const verdictLabel =
+      healthScore >= 75
+        ? "SIAP JALAN"
+        : healthScore >= 45
+        ? "PERIKSA SEGERA"
+        : "PERLU SERVIS";
+
+    ctx.fillStyle = verdictColor;
+    ctx.beginPath();
+    ctx.roundRect(infoX, photoBoxY + 192, 290, 46, 12);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "700 20px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `SKOR ${healthScore}% · ${verdictLabel}`,
+      infoX + 18,
+      photoBoxY + 222
+    );
+
+    // OEM Specs Strip
+    let cursorY = photoBoxY + photoBoxH + 34;
+    if (vehicle.specs) {
+      ctx.fillStyle = "#ECEAE3";
+      ctx.beginPath();
+      ctx.roundRect(cx + 48, cursorY, cw - 96, 112, 16);
+      ctx.fill();
+
+      const specCols = [
+        {
+          label: "OLI MESIN",
+          val: `${vehicle.specs.engineOilVolume}${
+            vehicle.specs.oilSpec ? ` · ${vehicle.specs.oilSpec}` : ""
+          }`,
+        },
+        {
+          label: "BAN (D/B)",
+          val: `${vehicle.specs.frontTire} / ${vehicle.specs.rearTire}`,
+        },
+        {
+          label: "BBM & BUSI",
+          val: `${vehicle.specs.recommendedRon || "-"} · ${
+            vehicle.specs.sparkPlug
+          }`,
+        },
+      ];
+      specCols.forEach((sc, i) => {
+        const sx = cx + 72 + i * 288;
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#71717A";
+        ctx.font = "700 15px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(sc.label, sx, cursorY + 38);
+        ctx.fillStyle = "#18181B";
+        ctx.font = "700 19px 'JetBrains Mono', monospace";
+        ctx.fillText(sc.val.slice(0, 24), sx, cursorY + 74);
+      });
+      cursorY += 140;
+    }
+
+    // Top 4 Component Conditions
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("KONDISI KOMPONEN UTAMA", cx + 48, cursorY + 8);
+    cursorY += 28;
+
+    const topComps = [...evaluations]
+      .sort((a, b) => b.maxRatio - a.maxRatio)
+      .slice(0, 4);
+    topComps.forEach((ev, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const bx = cx + 48 + col * 442;
+      const by = cursorY + row * 74;
+      ctx.fillStyle = "#FAFAF8";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 424, 60, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#DCD9D0";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const dotColor =
+        ev.status === "Aman"
+          ? "#059669"
+          : ev.status === "Segera Ganti"
+          ? "#D97706"
+          : "#E11D48";
+      ctx.fillStyle = dotColor;
+      ctx.beginPath();
+      ctx.arc(bx + 22, by + 30, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#18181B";
+      ctx.font = "700 20px 'Plus Jakarta Sans', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(ev.component.name.slice(0, 22), bx + 42, by + 37);
+
+      ctx.fillStyle = dotColor;
+      ctx.font = "700 20px 'JetBrains Mono', monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`${ev.remainingPct}%`, bx + 404, by + 37);
+    });
+
+    cursorY += 174;
+
+    // Recent Service Logs (up to 4)
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("RIWAYAT SERVIS TERAKHIR", cx + 48, cursorY);
+    cursorY += 24;
+
+    const recentServices = [...(vehicle.serviceLogs ?? [])]
+      .sort(
+        (a, b) => b.date.localeCompare(a.date) || b.odometer - a.odometer
+      )
+      .slice(0, 4);
+
+    if (recentServices.length === 0) {
+      ctx.fillStyle = "#71717A";
+      ctx.font = "500 20px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText("Belum ada riwayat servis tercatat.", cx + 48, cursorY + 34);
+    } else {
+      recentServices.forEach((srv, idx) => {
+        const sy = cursorY + idx * 82;
+        ctx.fillStyle = idx % 2 === 0 ? "#FAFAF8" : "#FFFFFF";
+        ctx.beginPath();
+        ctx.roundRect(cx + 48, sy, cw - 96, 70, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#ECEAE3";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#18181B";
+        ctx.font = "700 20px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(
+          srv.items.map((i) => i.componentName).join(", ").slice(0, 42),
+          cx + 68,
+          sy + 30
+        );
+
+        ctx.fillStyle = "#71717A";
+        ctx.font = "500 17px 'JetBrains Mono', monospace";
+        ctx.fillText(
+          `${formatDateID(srv.date)} · ${formatNumber(srv.odometer)} km · ${
+            srv.workshop || "Bengkel"
+          }`,
+          cx + 68,
+          sy + 56
+        );
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#0F766E";
+        ctx.font = "700 20px 'JetBrains Mono', monospace";
+        ctx.fillText(formatRupiah(srv.totalCost), cx + cw - 68, sy + 42);
+      });
+    }
+
+    // Footer
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#71717A";
+    ctx.font = "600 18px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      "DOKUMEN INSPEKSI MANDIRI · RAWATMOTOR · MRFDL",
+      cx + 48,
+      cy + ch - 40
+    );
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#0F766E";
+    ctx.fillText("VERIFIED LOCAL LOG", cx + cw - 48, cy + ch - 40);
+    return;
+  }
+
   // 5 & 6. WEAR RECEIPT (Paper or Transparent)
   const isTransparent = format === "transparent-wear-receipt";
   const rx = 120;
@@ -383,7 +686,9 @@ export function renderShareCardCanvas(
 
   if (
     bikePhotoDataUrl &&
-    (format === "card-only" || format === "with-backdrop")
+    (format === "card-only" ||
+      format === "with-backdrop" ||
+      format === "sertifikat-rawat")
   ) {
     const img = new Image();
     img.onload = () => drawContent(img);
@@ -412,7 +717,9 @@ export function downloadShareCardPNG(
 
   if (
     bikePhotoDataUrl &&
-    (format === "card-only" || format === "with-backdrop")
+    (format === "card-only" ||
+      format === "with-backdrop" ||
+      format === "sertifikat-rawat")
   ) {
     renderShareCardCanvas(
       canvas,

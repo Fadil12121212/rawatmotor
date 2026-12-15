@@ -90,6 +90,7 @@ export function VehicleModal({
   const [stnkFiveYearExpiry, setStnkFiveYearExpiry] = useState(
     initialVehicle?.stnkFiveYearExpiry ?? ""
   );
+  const [simExpiry, setSimExpiry] = useState(initialVehicle?.simExpiry ?? "");
   const [annualTaxEstimate, setAnnualTaxEstimate] = useState(
     initialVehicle?.annualTaxEstimate
       ? String(initialVehicle.annualTaxEstimate)
@@ -168,6 +169,7 @@ export function VehicleModal({
       dailyKmFallback: parsedDaily,
       stnkAnnualExpiry: stnkAnnualExpiry || undefined,
       stnkFiveYearExpiry: stnkFiveYearExpiry || undefined,
+      simExpiry: simExpiry || undefined,
       annualTaxEstimate: parsedTax,
     });
     onClose();
@@ -194,6 +196,7 @@ export function VehicleModal({
       paintColor: selectedPaint,
       stnkAnnualExpiry: stnkAnnualExpiry || undefined,
       stnkFiveYearExpiry: stnkFiveYearExpiry || undefined,
+      simExpiry: simExpiry || undefined,
       annualTaxEstimate: parsedTax,
       year: new Date().getFullYear(),
       currentOdometer: parsedOdo,
@@ -347,6 +350,17 @@ export function VehicleModal({
                       type="date"
                       value={stnkFiveYearExpiry}
                       onChange={(e) => setStnkFiveYearExpiry(e.target.value)}
+                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-text-secondary">
+                      Masa Berlaku SIM C
+                    </label>
+                    <input
+                      type="date"
+                      value={simExpiry}
+                      onChange={(e) => setSimExpiry(e.target.value)}
                       className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
                     />
                   </div>
@@ -619,6 +633,17 @@ export function VehicleModal({
                         type="date"
                         value={stnkFiveYearExpiry}
                         onChange={(e) => setStnkFiveYearExpiry(e.target.value)}
+                        className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-text-secondary">
+                        Masa Berlaku SIM C
+                      </label>
+                      <input
+                        type="date"
+                        value={simExpiry}
+                        onChange={(e) => setSimExpiry(e.target.value)}
                         className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
                       />
                     </div>

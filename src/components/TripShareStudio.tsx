@@ -40,6 +40,7 @@ const SHARE_FORMATS: { id: ShareCardFormat; label: string }[] = [
   { id: "route-decal", label: "Decal Rute" },
   { id: "wear-receipt", label: "Struk Keausan Kertas" },
   { id: "transparent-wear-receipt", label: "Struk Transparan" },
+  { id: "sertifikat-rawat", label: "Sertifikat Rawat" },
 ];
 
 interface TripShareStudioProps {
@@ -98,6 +99,44 @@ export function TripShareStudio({
   const [selectedTripId, setSelectedTripId] = useState<string>(
     trips[0]?.id ?? ""
   );
+
+  const operationalSummary = useMemo(() => {
+    const totalService = (vehicle.serviceLogs ?? []).reduce(
+      (sum, s) => sum + (s.totalCost || 0),
+      0
+    );
+    const totalFuel = (vehicle.fuelLogs ?? []).reduce(
+      (sum, f) => sum + (f.totalCost || 0),
+      0
+    );
+    const odoPoints = [
+      ...(vehicle.fuelLogs ?? []).map((f) => f.odometer),
+      ...(vehicle.serviceLogs ?? []).map((s) => s.odometer),
+      ...(vehicle.tripLogs ?? []).map((t) => t.endOdometer),
+      vehicle.currentOdometer,
+    ].filter((n) => n > 0);
+    const minOdo = odoPoints.length > 0 ? Math.min(...odoPoints) : 0;
+    const maxOdo = odoPoints.length > 0 ? Math.max(...odoPoints) : 0;
+    const spanKm =
+      maxOdo > minOdo
+        ? maxOdo - minOdo
+        : (vehicle.tripLogs ?? []).reduce((sum, t) => sum + t.distanceKm, 0);
+    const totalRpPerKm =
+      spanKm > 0
+        ? Math.round((totalService + totalFuel) / spanKm)
+        : averageCostPerKm;
+    return {
+      totalService,
+      totalFuel,
+      totalRpPerKm,
+    };
+  }, [
+    vehicle.serviceLogs,
+    vehicle.fuelLogs,
+    vehicle.tripLogs,
+    vehicle.currentOdometer,
+    averageCostPerKm,
+  ]);
 
   const activeTrip: TripLog = useMemo(
     () =>
@@ -393,6 +432,36 @@ export function TripShareStudio({
             )}
           </div>
         </form>
+
+        {/* Operational Cost Summary (Rp/km) */}
+        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border-studio bg-bg-card p-3.5">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+              Total Servis
+            </div>
+            <div className="num-mono mt-0.5 text-xs font-bold text-text-primary">
+              {formatRupiah(operationalSummary.totalService)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+              Total BBM
+            </div>
+            <div className="num-mono mt-0.5 text-xs font-bold text-text-primary">
+              {formatRupiah(operationalSummary.totalFuel)}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+              Biaya Ops
+            </div>
+            <div className="num-mono mt-0.5 text-xs font-bold text-accent">
+              {operationalSummary.totalRpPerKm !== null
+                ? `${formatRupiah(operationalSummary.totalRpPerKm)}/km`
+                : "—/km"}
+            </div>
+          </div>
+        </div>
 
         {/* Export / Import JSON (with IndexedDB Photos) */}
         <div className="space-y-2.5 rounded-2xl border border-border-studio bg-bg-card p-4">

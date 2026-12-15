@@ -190,7 +190,8 @@ export function GarageDashboard({
   const stnkStatus = useMemo(() => {
     const annual = activeVehicle.stnkAnnualExpiry;
     const fiveYr = activeVehicle.stnkFiveYearExpiry;
-    if (!annual && !fiveYr) return null;
+    const sim = activeVehicle.simExpiry;
+    if (!annual && !fiveYr && !sim) return null;
 
     const todayMs = new Date(`${getTodayISO()}T00:00:00`).getTime();
     const MS_DAY = 1000 * 60 * 60 * 24;
@@ -203,38 +204,52 @@ export function GarageDashboard({
 
     const annualDays = calcDays(annual);
     const fiveYrDays = calcDays(fiveYr);
+    const simDays = calcDays(sim);
 
-    const candidates: { type: "annual" | "fiveYr"; days: number }[] = [];
+    const candidates: { type: "annual" | "fiveYr" | "sim"; days: number }[] = [];
     if (annualDays !== null) candidates.push({ type: "annual", days: annualDays });
     if (fiveYrDays !== null) candidates.push({ type: "fiveYr", days: fiveYrDays });
+    if (simDays !== null) candidates.push({ type: "sim", days: simDays });
     if (candidates.length === 0) return null;
 
     candidates.sort((a, b) => a.days - b.days);
     const nearest = candidates[0];
+    const isSim = nearest.type === "sim";
 
-    let badgeLabel = `STNK · ${nearest.days} hr`;
+    let badgeLabel = isSim ? `SIM C · ${nearest.days} hr` : `STNK · ${nearest.days} hr`;
     let badgeClass =
       "border-[#059669]/30 bg-[#059669]/10 text-[#059669] dark:text-[#34D399]";
 
     if (nearest.days <= 0) {
-      badgeLabel = "Pajak Terlewat";
+      badgeLabel = isSim ? "SIM C Terlewat" : "Pajak Terlewat";
       badgeClass =
         "border-[#E11D48]/30 bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185]";
     } else if (nearest.days <= 30) {
-      badgeLabel = `Pajak ${nearest.days} hr lagi`;
+      badgeLabel = isSim
+        ? `SIM C ${nearest.days} hr lagi`
+        : `Pajak ${nearest.days} hr lagi`;
       badgeClass =
         "border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309] dark:text-[#FBBF24]";
     } else if (fiveYrDays !== null && fiveYrDays <= 60) {
       badgeLabel = "Kaleng 5 Thn";
     }
 
+    const stnkMinDays = Math.min(
+      annualDays ?? Number.POSITIVE_INFINITY,
+      fiveYrDays ?? Number.POSITIVE_INFINITY
+    );
+
     return {
       nearestDays: nearest.days,
       badgeLabel,
       badgeClass,
-      showRenew: nearest.days <= 30,
+      showRenew: stnkMinDays <= 30,
     };
-  }, [activeVehicle.stnkAnnualExpiry, activeVehicle.stnkFiveYearExpiry]);
+  }, [
+    activeVehicle.stnkAnnualExpiry,
+    activeVehicle.stnkFiveYearExpiry,
+    activeVehicle.simExpiry,
+  ]);
 
   const sortedEval = useMemo(() => {
     const base = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
