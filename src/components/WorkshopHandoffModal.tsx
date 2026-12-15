@@ -17,6 +17,8 @@ import {
   Vehicle,
 } from "@/types/rawatmotor";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getComponentKnowledge } from "@/lib/componentKnowledge";
+import { getOilRecommendationForVehicle } from "@/lib/oilRecommendations";
 
 interface WorkshopHandoffModalProps {
   open: boolean;
@@ -93,6 +95,7 @@ export function WorkshopHandoffModal({
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [workshopName, setWorkshopName] = useState("");
   const [serviceNotes, setServiceNotes] = useState("");
+  const oilRec = useMemo(() => getOilRecommendationForVehicle(vehicle), [vehicle]);
 
   if (!open) return null;
 
@@ -303,6 +306,20 @@ export function WorkshopHandoffModal({
                   </div>
                 )}
               </div>
+              {/* Rekomendasi Oli untuk Mekanik */}
+              <div className="mt-2.5 border-t border-border-studio pt-2.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-bold text-accent">
+                    Rekomendasi Oli ({oilRec.sae} · {oilRec.jaso} ·{" "}
+                    {oilRec.capacity}):
+                  </span>
+                  <span className="text-text-secondary">
+                    OEM: {oilRec.tiers.oem.products[0]} · Harian:{" "}
+                    {oilRec.tiers.dailySemiSynth.products[0]} · Full Synth:{" "}
+                    {oilRec.tiers.fullSynthEster.products[0]}
+                  </span>
+                </div>
+              </div>
             </div>
           )}
 
@@ -320,6 +337,11 @@ export function WorkshopHandoffModal({
             <div className="divide-y divide-border-studio rounded-xl border border-border-studio bg-bg-main">
               {worstFirst.map((ev) => {
                 const checked = checkedIds.includes(ev.component.id);
+                const brands = getComponentKnowledge(
+                  ev.component.name
+                ).recommendedBrands;
+                const needsAttention =
+                  ev.status !== "Aman" || checked;
                 return (
                   <button
                     key={ev.component.id}
@@ -347,6 +369,20 @@ export function WorkshopHandoffModal({
                           Terakhir: {formatNumber(ev.component.lastServiceKm)} km (
                           {formatDateID(ev.component.lastServiceDate)})
                         </div>
+                        {needsAttention && (
+                          <div className="mt-0.5 text-[10px] text-text-secondary">
+                            <span className="font-semibold text-accent">
+                              Opsi Merek:{" "}
+                            </span>
+                            {brands.oem[0]}
+                            {brands.aftermarketDaily[0]
+                              ? ` · ${brands.aftermarketDaily[0]}`
+                              : ""}
+                            {brands.performanceOrTouring?.[0]
+                              ? ` · ${brands.performanceOrTouring[0]}`
+                              : ""}
+                          </div>
+                        )}
                       </div>
                     </div>
 

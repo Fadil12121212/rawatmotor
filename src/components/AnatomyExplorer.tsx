@@ -8,6 +8,7 @@ import {
   formatRupiah,
 } from "@/lib/calculations";
 import { getComponentKnowledge } from "@/lib/componentKnowledge";
+import { getOilRecommendationForVehicle } from "@/lib/oilRecommendations";
 import {
   ComponentEvaluation,
   ComponentStatus,
@@ -137,6 +138,17 @@ export function AnatomyExplorer({
   const knowledge = focusedEval
     ? getComponentKnowledge(focusedEval.component.name)
     : null;
+
+  const oilRec = useMemo(
+    () => getOilRecommendationForVehicle(vehicle),
+    [vehicle]
+  );
+
+  const isOilComponentFocused = focusedEval
+    ? focusedEval.component.name.toLowerCase().includes("oli mesin") ||
+      focusedEval.component.name.toLowerCase().includes("oli samping") ||
+      focusedEval.component.name.toLowerCase().includes("oli reducer")
+    : false;
 
   const getPinPos = (area: AreaDef): PinPosition => {
     return vehicle.pinPositions?.[area.id] ?? area.defaultPos;
@@ -399,6 +411,89 @@ export function AnatomyExplorer({
                     {knowledge.oemTips}
                   </span>
                 </div>
+
+                {/* Rekomendasi Merek OEM & Aftermarket */}
+                <div className="space-y-1.5 rounded-xl border border-border-studio bg-bg-main p-2.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                    Rekomendasi Merek
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="rounded bg-[#0F766E]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
+                      OEM
+                    </span>
+                    <span className="text-[11px] font-medium text-text-primary">
+                      {knowledge.recommendedBrands.oem.join(", ")}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="rounded bg-[#D97706]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-[#FBBF24]">
+                      Harian
+                    </span>
+                    <span className="text-[11px] text-text-secondary">
+                      {knowledge.recommendedBrands.aftermarketDaily.join(", ")}
+                    </span>
+                  </div>
+                  {knowledge.recommendedBrands.performanceOrTouring && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="rounded bg-bg-card px-1.5 py-0.5 text-[10px] font-bold text-text-primary border border-border-studio">
+                        Touring / Performa
+                      </span>
+                      <span className="text-[11px] text-text-secondary">
+                        {knowledge.recommendedBrands.performanceOrTouring.join(
+                          ", "
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Rekomendasi Oli Spesifik Mesin Motor */}
+                {isOilComponentFocused && (
+                  <div className="space-y-2 rounded-xl border border-[#0F766E]/30 bg-[#0F766E]/5 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold text-[#0F766E]">
+                        Rekomendasi Oli · {oilRec.title}
+                      </span>
+                      <span className="num-mono rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-bold text-white">
+                        {oilRec.sae} · {oilRec.capacity}
+                      </span>
+                    </div>
+                    <div className="num-mono flex flex-wrap gap-1.5 text-[10px] font-semibold text-text-secondary">
+                      <span className="rounded bg-bg-card px-1.5 py-0.5 border border-border-studio">
+                        {oilRec.jaso}
+                      </span>
+                      <span className="rounded bg-bg-card px-1.5 py-0.5 border border-border-studio">
+                        Min. {oilRec.apiMin}
+                      </span>
+                    </div>
+                    <div className="space-y-1 text-[11px]">
+                      <div>
+                        <span className="font-bold text-text-primary">
+                          OEM:{" "}
+                        </span>
+                        <span className="text-text-secondary">
+                          {oilRec.tiers.oem.products.join(", ")}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="font-bold text-text-primary">
+                          Harian Semi-Synth:{" "}
+                        </span>
+                        <span className="text-text-secondary">
+                          {oilRec.tiers.dailySemiSynth.products.join(", ")}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="font-bold text-text-primary">
+                          Full Synth / Ester:{" "}
+                        </span>
+                        <span className="text-text-secondary">
+                          {oilRec.tiers.fullSynthEster.products.join(", ")}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-border-studio pt-3">
