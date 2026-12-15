@@ -298,46 +298,12 @@ export function RawatMotorApp() {
 
   return (
     <div className="min-h-screen bg-bg-main text-text-primary">
-      {/* Top Navbar (64px) */}
+      {/* Top Navbar (64px) — 3 Clean Zones */}
       <header className="sticky top-0 z-40 border-b border-border-studio bg-bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Left: BrandLogo + Active Vehicle Switcher */}
-          <div className="flex min-w-0 shrink items-center gap-2.5">
-            <BrandLogo className="shrink-0" />
-            {store.vehicles.length > 0 && activeVehicle && (
-              <div className="hidden items-center gap-1.5 sm:flex">
-                <select
-                  value={activeVehicle.id}
-                  onChange={(e) =>
-                    updateStore((prev) => ({
-                      ...prev,
-                      activeVehicleId: e.target.value,
-                    }))
-                  }
-                  aria-label="Pilih motor aktif"
-                  className="max-w-[150px] truncate rounded-full border border-border-studio bg-bg-secondary px-3 py-1.5 text-xs font-medium text-text-primary outline-none focus:border-accent sm:max-w-[190px]"
-                >
-                  {store.vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingVehicle(null);
-                    setReplaceSampleOnSave(false);
-                    setVehicleModalOpen(true);
-                  }}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-accent hover:border-accent"
-                  aria-label="Tambah motor"
-                  title="Tambah Motor"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
+          {/* Left: BrandLogo */}
+          <div className="flex shrink-0 items-center">
+            <BrandLogo />
           </div>
 
           {/* Center: Segmented Pill Control (Desktop) */}
@@ -364,7 +330,7 @@ export function RawatMotorApp() {
             })}
           </nav>
 
-          {/* Right: Mode Bengkel (single-line) + 36x36 Circular Icon Buttons */}
+          {/* Right: Mode Bengkel + Circular Icon Buttons (?, Download, Theme) */}
           <div className="flex shrink-0 items-center gap-2">
             {activeVehicle && (
               <button
@@ -376,20 +342,6 @@ export function RawatMotorApp() {
                 <span>Mode Bengkel</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingVehicle(activeVehicle);
-                setReplaceSampleOnSave(false);
-                setVehicleModalOpen(true);
-              }}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
-              aria-label="Tambah atau atur motor"
-              title="Tambah / Atur Motor"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-            </button>
 
             <button
               type="button"
@@ -444,23 +396,76 @@ export function RawatMotorApp() {
           })}
         </nav>
 
-        {/* Compact Demo Chip */}
-        {store.hasSampleData && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#0F766E]/30 bg-[#0F766E]/10 px-4 py-2.5">
-            <span className="text-xs font-semibold text-text-primary">
-              Mode Demo
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingVehicle(null);
-                setReplaceSampleOnSave(true);
-                setVehicleModalOpen(true);
-              }}
-              className="rounded-full bg-[#0F766E] px-3.5 py-1 text-xs font-semibold text-white hover:bg-[#115E59]"
-            >
-              Isi Data Motor Saya
-            </button>
+        {/* Compact Sub-Header: Vehicle Switcher + Demo Mode Chip */}
+        {(store.vehicles.length > 0 || store.hasSampleData) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {store.vehicles.length > 0 && activeVehicle ? (
+              <div className="flex items-center gap-2">
+                <select
+                  value={activeVehicle.id}
+                  onChange={(e) =>
+                    updateStore((prev) => ({
+                      ...prev,
+                      activeVehicleId: e.target.value,
+                    }))
+                  }
+                  aria-label="Pilih motor aktif"
+                  className="max-w-[220px] truncate rounded-full border border-border-studio bg-bg-card px-3.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent"
+                >
+                  {store.vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} · {v.plateNumber}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVehicle(activeVehicle);
+                    setReplaceSampleOnSave(false);
+                    setVehicleModalOpen(true);
+                  }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-studio bg-bg-card text-text-secondary hover:border-accent hover:text-text-primary"
+                  aria-label="Atur motor"
+                  title="Atur Motor"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVehicle(null);
+                    setReplaceSampleOnSave(false);
+                    setVehicleModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-card px-3 py-1.5 text-xs font-semibold text-accent hover:border-accent"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Motor</span>
+                </button>
+              </div>
+            ) : (
+              <div />
+            )}
+
+            {store.hasSampleData && (
+              <div className="flex items-center gap-2 rounded-full border border-[#0F766E]/30 bg-[#0F766E]/10 py-1 pl-3 pr-1">
+                <span className="text-xs font-semibold text-text-primary">
+                  Mode Demo
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVehicle(null);
+                    setReplaceSampleOnSave(true);
+                    setVehicleModalOpen(true);
+                  }}
+                  className="rounded-full bg-[#0F766E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#115E59]"
+                >
+                  Isi Data Motor Saya
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -499,7 +504,6 @@ export function RawatMotorApp() {
             {activeTab === "anatomi" && (
               <AnatomyExplorer
                 evaluations={evaluations}
-                paintColor={activeVehicle.paintColor}
                 onQuickService={openQuickService}
               />
             )}

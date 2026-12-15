@@ -35,7 +35,6 @@ import {
   Vehicle,
 } from "@/types/rawatmotor";
 import { getStatusBarColor } from "@/components/StatusBadge";
-import { AnatomyHotspot, ScooterIllustration } from "@/components/ScooterIllustration";
 
 interface GarageDashboardProps {
   activeVehicle: Vehicle;
@@ -185,7 +184,7 @@ export function GarageDashboard({
 
   const visibleEval = showAllParts ? sortedEval : sortedEval.slice(0, 3);
 
-  const heroHotspots: AnatomyHotspot[] = useMemo(() => {
+  const heroHotspots = useMemo(() => {
     const pickWorst = (cat: ComponentCategory) =>
       [...evaluations]
         .filter((e) => e.component.category === cat)
@@ -193,15 +192,22 @@ export function GarageDashboard({
 
     const engine = pickWorst("Mesin & Pelumas");
     const brake = pickWorst("Pengereman & Ban");
+    const aki = pickWorst("Kelistrikan");
     const cvt = pickWorst("CVT & Penggerak");
 
-    const spots: AnatomyHotspot[] = [];
+    const spots: {
+      id: ComponentCategory;
+      label: string;
+      posClass: string;
+      color: string;
+      active: boolean;
+    }[] = [];
+
     if (engine) {
       spots.push({
         id: "Mesin & Pelumas",
         label: "Mesin",
-        cx: 240,
-        cy: 212,
+        posClass: "top-[56%] left-[44%]",
         color: statusHex(engine.status),
         active: highlightedCategory === "Mesin & Pelumas",
       });
@@ -210,18 +216,25 @@ export function GarageDashboard({
       spots.push({
         id: "Pengereman & Ban",
         label: "Rem",
-        cx: 356,
-        cy: 256,
+        posClass: "top-[68%] left-[72%]",
         color: statusHex(brake.status),
         active: highlightedCategory === "Pengereman & Ban",
+      });
+    }
+    if (aki) {
+      spots.push({
+        id: "Kelistrikan",
+        label: "Aki",
+        posClass: "top-[38%] left-[64%]",
+        color: statusHex(aki.status),
+        active: highlightedCategory === "Kelistrikan",
       });
     }
     if (cvt) {
       spots.push({
         id: "CVT & Penggerak",
         label: "CVT",
-        cx: 174,
-        cy: 248,
+        posClass: "top-[66%] left-[32%]",
         color: statusHex(cvt.status),
         active: highlightedCategory === "CVT & Penggerak",
       });
@@ -311,16 +324,34 @@ export function GarageDashboard({
               </span>
             </div>
 
-            <ScooterIllustration
-              paintColor={activeVehicle.paintColor}
-              showHelmet
-              hotspots={heroHotspots}
-              onSelectHotspot={(catId) => {
-                const cat = catId as ComponentCategory;
-                setHighlightedCategory((prev) => (prev === cat ? null : cat));
-              }}
-              className="mx-auto max-h-[290px] w-full max-w-md"
-            />
+            <div className="relative mx-auto my-2 flex w-full max-w-md items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/motor-utama.png"
+                alt={activeVehicle.name}
+                className="max-h-[280px] w-full object-contain mix-blend-multiply dark:mix-blend-normal dark:rounded-xl"
+              />
+              {heroHotspots.map((spot) => (
+                <button
+                  key={spot.id}
+                  type="button"
+                  onClick={() =>
+                    setHighlightedCategory((prev) =>
+                      prev === spot.id ? null : spot.id
+                    )
+                  }
+                  title={spot.label}
+                  aria-label={`Sorot ${spot.label}`}
+                  className={`absolute ${spot.posClass} -translate-x-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white shadow-sm transition-transform hover:scale-125`}
+                  style={{ backgroundColor: spot.color }}
+                >
+                  <span
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-45"
+                    style={{ backgroundColor: spot.color }}
+                  />
+                </button>
+              ))}
+            </div>
 
             {highlightedCategory ? (
               <div className="flex items-center justify-between text-xs">
