@@ -72,10 +72,12 @@ export function renderShareCardCanvas(
       ? 1380
       : 1080;
 
-  canvas.width = width;
-  canvas.height = height;
+  const dpr = 2;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  ctx.scale(dpr, dpr);
 
   ctx.clearRect(0, 0, width, height);
 
@@ -269,10 +271,24 @@ export function renderShareCardCanvas(
     ctx.shadowBlur = 10;
   }
 
+  // Monochrome Gear + Wrench Logo in Receipt Header
+  ctx.save();
+  ctx.translate(width / 2 - 155, ry + 54);
+  ctx.strokeStyle = inkPrimary;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(18, 18, 13, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(8, 28);
+  ctx.lineTo(28, 8);
+  ctx.stroke();
+  ctx.restore();
+
   ctx.textAlign = "center";
   ctx.fillStyle = inkPrimary;
   ctx.font = "800 42px 'JetBrains Mono', monospace";
-  ctx.fillText("RAWATMOTOR", width / 2, ry + 86);
+  ctx.fillText("RAWATMOTOR", width / 2 + 22, ry + 86);
 
   ctx.fillStyle = inkMuted;
   ctx.font = "600 22px 'JetBrains Mono', monospace";

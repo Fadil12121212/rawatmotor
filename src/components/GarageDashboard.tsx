@@ -1,84 +1,162 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
-  ClipboardCheck,
-  Gauge,
-  Pencil,
+  Check,
+  Cog,
+  Disc,
+  Droplets,
   Plus,
   ShieldAlert,
   SlidersHorizontal,
+  Thermometer,
   Trash2,
   Wrench,
   X,
+  Zap,
 } from "lucide-react";
-import { COMPONENT_CATEGORIES, getPaintSwatch } from "@/lib/presets";
+import {
+  COMPONENT_CATEGORIES,
+  PAINT_SWATCHES,
+  getPaintSwatch,
+} from "@/lib/presets";
 import {
   createUniqueId,
-  formatDateID,
   formatNumber,
-  formatRupiah,
   getCriticalBrakeAlerts,
   getTodayISO,
 } from "@/lib/calculations";
 import {
   ComponentCategory,
   ComponentEvaluation,
+  ComponentStatus,
   MaintenanceComponent,
+  PaintColorId,
   Vehicle,
 } from "@/types/rawatmotor";
-import {
-  StatusBadge,
-  getStatusBarColor,
-  getStatusTextColor,
-} from "@/components/StatusBadge";
-
-type WidgetSize = "kecil" | "sedang" | "besar";
+import { getStatusBarColor } from "@/components/StatusBadge";
+import { AnatomyHotspot, MotorcycleSvg } from "@/components/MotorcycleSvg";
 
 interface GarageDashboardProps {
-  vehicles: Vehicle[];
   activeVehicle: Vehicle;
   evaluations: ComponentEvaluation[];
   healthScore: number;
-  dailyKm: number;
-  isDynamicDailyKm: boolean;
-  onSelectVehicle: (id: string) => void;
-  onAddVehicle: () => void;
-  onEditVehicle: () => void;
+  onSelectPaint: (paint: PaintColorId) => void;
   onUpdateOdometer: (newOdometer: number, note?: string) => void;
   onQuickService: (componentId: string) => void;
-  onOpenWorkshopHandoff: () => void;
   onAddComponent: (comp: MaintenanceComponent) => void;
   onUpdateComponent: (comp: MaintenanceComponent) => void;
   onDeleteComponent: (componentId: string) => void;
 }
 
+function CategoryIcon({ category }: { category: ComponentCategory }) {
+  const cls = "h-4 w-4 shrink-0 text-[#0F766E]";
+  switch (category) {
+    case "Mesin & Pelumas":
+      return <Droplets className={cls} />;
+    case "CVT & Penggerak":
+      return <Cog className={cls} />;
+    case "Pengereman & Ban":
+      return <Disc className={cls} />;
+    case "Pendingin & Mesin":
+      return <Thermometer className={cls} />;
+    case "Kelistrikan":
+      return <Zap className={cls} />;
+  }
+}
+
+function statusHex(status: ComponentStatus): string {
+  switch (status) {
+    case "Aman":
+      return "#059669";
+    case "Segera Ganti":
+      return "#D97706";
+    case "Terlewat":
+      return "#E11D48";
+  }
+}
+
+function shortPartName(name: string): string {
+  const lower = name.toLowerCase();
+  if (lower.includes("oli mesin")) return "Oli Mesin";
+  if (lower.includes("oli gardan")) return "Oli Gardan";
+  if (lower.includes("servis") && lower.includes("cvt")) return "Servis CVT";
+  if (lower.includes("v-belt")) return "V-Belt CVT";
+  if (lower.includes("kampas rem depan")) return "Kampas Rem Depan";
+  if (lower.includes("kampas rem belakang")) return "Rem Belakang";
+  if (lower.includes("air radiator")) return "Air Radiator";
+  if (lower.includes("minyak rem")) return "Minyak Rem";
+  if (lower.includes("aki")) return "Aki MF";
+  if (lower.includes("ban")) return "Ban Motor";
+  if (lower.includes("rantai")) return "Rantai & Gir";
+  if (lower.includes("kopling")) return "Kampas Kopling";
+  return name.split(" ").slice(0, 3).join(" ");
+}
+
+function RadialHealthGauge({ score }: { score: number }) {
+  const radius = 50;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, score));
+  const offset = circumference - (clamped / 100) * circumference;
+
+  const strokeColor =
+    clamped >= 75 ? "#059669" : clamped >= 45 ? "#D97706" : "#E11D48";
+
+  return (
+    <div className="flex flex-col items-center justify-center">
+      <div className="relative flex h-[120px] w-[120px] items-center justify-center">
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            stroke="var(--bg-secondary)"
+            strokeWidth="10"
+          />
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+          />
+        </svg>
+        <span className="num-mono absolute text-3xl font-extrabold tracking-tight text-text-primary">
+          {clamped}%
+        </span>
+      </div>
+      <span className="mt-2 text-xs font-semibold text-text-secondary">
+        Kesehatan Motor
+      </span>
+    </div>
+  );
+}
+
 export function GarageDashboard({
-  vehicles,
   activeVehicle,
   evaluations,
   healthScore,
-  dailyKm,
-  isDynamicDailyKm,
-  onSelectVehicle,
-  onAddVehicle,
-  onEditVehicle,
+  onSelectPaint,
   onUpdateOdometer,
   onQuickService,
-  onOpenWorkshopHandoff,
   onAddComponent,
   onUpdateComponent,
   onDeleteComponent,
 }: GarageDashboardProps) {
+  const [editingOdo, setEditingOdo] = useState(false);
   const [odoInput, setOdoInput] = useState(
     String(activeVehicle.currentOdometer)
   );
-  const [pendingRollback, setPendingRollback] = useState<number | null>(null);
-  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
-  const [widgetSize, setWidgetSize] = useState<WidgetSize>("sedang");
   const [showAllParts, setShowAllParts] = useState(false);
+  const [highlightedCategory, setHighlightedCategory] =
+    useState<ComponentCategory | null>(null);
 
-  // Adjust Lifespan / Add Custom modal
+  // Custom / Adjust modal state
   const [lifespanModalOpen, setLifespanModalOpen] = useState(false);
   const [editingComp, setEditingComp] = useState<MaintenanceComponent | null>(
     null
@@ -96,52 +174,74 @@ export function GarageDashboard({
 
   const paint = getPaintSwatch(activeVehicle.paintColor);
   const criticalBrakes = getCriticalBrakeAlerts(evaluations);
-  const sortedEval = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
-  const displayedEval = showAllParts ? sortedEval : sortedEval.slice(0, 6);
-  const top4ForWidget = sortedEval.slice(0, 4);
 
-  const verdict =
-    healthScore >= 75
-      ? {
-          label: "Siap Jalan",
-          badgeClass:
-            "border-[#059669]/30 bg-[#059669]/10 text-[#059669] dark:text-[#34D399]",
-        }
-      : healthScore >= 45
-      ? {
-          label: "Periksa Segera",
-          badgeClass:
-            "border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309] dark:text-[#FBBF24]",
-        }
-      : {
-          label: "Perlu Servis",
-          badgeClass:
-            "border-[#E11D48]/30 bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185]",
-        };
+  const sortedEval = useMemo(() => {
+    const base = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
+    if (highlightedCategory) {
+      return base.filter((e) => e.component.category === highlightedCategory);
+    }
+    return base;
+  }, [evaluations, highlightedCategory]);
+
+  const visibleEval = showAllParts ? sortedEval : sortedEval.slice(0, 3);
+
+  const heroHotspots: AnatomyHotspot[] = useMemo(() => {
+    const pickWorst = (cat: ComponentCategory) =>
+      [...evaluations]
+        .filter((e) => e.component.category === cat)
+        .sort((a, b) => b.maxRatio - a.maxRatio)[0];
+
+    const engine = pickWorst("Mesin & Pelumas");
+    const brake = pickWorst("Pengereman & Ban");
+    const cvt = pickWorst("CVT & Penggerak");
+
+    const spots: AnatomyHotspot[] = [];
+    if (engine) {
+      spots.push({
+        id: "Mesin & Pelumas",
+        label: "Mesin",
+        cx: 222,
+        cy: 150,
+        color: statusHex(engine.status),
+        active: highlightedCategory === "Mesin & Pelumas",
+      });
+    }
+    if (brake) {
+      spots.push({
+        id: "Pengereman & Ban",
+        label: "Rem",
+        cx: 332,
+        cy: 180,
+        color: statusHex(brake.status),
+        active: highlightedCategory === "Pengereman & Ban",
+      });
+    }
+    if (cvt) {
+      spots.push({
+        id: "CVT & Penggerak",
+        label: "CVT",
+        cx: 162,
+        cy: 168,
+        color: statusHex(cvt.status),
+        active: highlightedCategory === "CVT & Penggerak",
+      });
+    }
+    return spots;
+  }, [evaluations, highlightedCategory]);
 
   const handleQuickAdd = (delta: number) => {
     const next = activeVehicle.currentOdometer + delta;
     setOdoInput(String(next));
-    setPendingRollback(null);
-    onUpdateOdometer(next, `Tambah cepat +${delta} km`);
-    setFeedbackMsg(`Odometer diperbarui ke ${formatNumber(next)} km.`);
-    setTimeout(() => setFeedbackMsg(null), 2500);
+    onUpdateOdometer(next, `+${delta} km`);
   };
 
-  const handleManualOdo = (e: React.FormEvent) => {
+  const handleManualOdoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = Math.max(0, Math.round(Number(odoInput)));
-    if (Number.isNaN(parsed)) return;
-
-    if (parsed < activeVehicle.currentOdometer && pendingRollback !== parsed) {
-      setPendingRollback(parsed);
-      return;
+    if (!Number.isNaN(parsed)) {
+      onUpdateOdometer(parsed, "Manual");
     }
-
-    setPendingRollback(null);
-    onUpdateOdometer(parsed, "Pembaruan odometer manual");
-    setFeedbackMsg(`Odometer diperbarui ke ${formatNumber(parsed)} km.`);
-    setTimeout(() => setFeedbackMsg(null), 2500);
+    setEditingOdo(false);
   };
 
   const openAdjustModal = (comp?: MaintenanceComponent) => {
@@ -191,423 +291,309 @@ export function GarageDashboard({
   };
 
   return (
-    <section id="garasi-saya" className="space-y-4">
-      {/* Safety-First Brake Alert */}
+    <div className="space-y-5">
+      {/* 1. Hero Split Card */}
+      <section className="overflow-hidden rounded-2xl border border-border-studio bg-bg-card">
+        <div className="grid grid-cols-1 divide-y divide-border-studio lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          {/* Left: 3/4 Motor Illustration + Matching Helmet */}
+          <div
+            className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7"
+            style={{
+              background: `radial-gradient(circle at 50% 60%, ${paint.hex}10, transparent 70%)`,
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-text-primary">
+                {activeVehicle.name}
+              </span>
+              <span className="num-mono text-xs font-medium text-text-muted">
+                {activeVehicle.plateNumber}
+              </span>
+            </div>
+
+            <MotorcycleSvg
+              paintColor={activeVehicle.paintColor}
+              showHelmet
+              hotspots={heroHotspots}
+              onSelectHotspot={(catId) => {
+                const cat = catId as ComponentCategory;
+                setHighlightedCategory((prev) => (prev === cat ? null : cat));
+              }}
+              className="mx-auto my-2 h-52 w-full max-w-md sm:h-56"
+            />
+
+            {highlightedCategory ? (
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-accent">
+                  {highlightedCategory}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHighlightedCategory(null)}
+                  className="text-text-muted hover:text-text-primary"
+                >
+                  Reset
+                </button>
+              </div>
+            ) : (
+              <div className="h-4" />
+            )}
+          </div>
+
+          {/* Right: Health & Odometer Cockpit */}
+          <div className="flex flex-col divide-y divide-border-studio lg:col-span-5">
+            {/* Top: Radial Health Gauge */}
+            <div className="flex flex-1 items-center justify-center p-5 sm:p-6">
+              <RadialHealthGauge score={healthScore} />
+            </div>
+
+            {/* Bottom: Digital Odometer + Quick Pills + Paint Match */}
+            <div className="space-y-4 p-5 sm:p-6">
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  Odometer Saat Ini
+                </div>
+
+                {editingOdo ? (
+                  <form
+                    onSubmit={handleManualOdoSubmit}
+                    className="mt-1 flex items-center gap-2"
+                  >
+                    <input
+                      type="number"
+                      value={odoInput}
+                      onChange={(e) => setOdoInput(e.target.value)}
+                      min={0}
+                      autoFocus
+                      className="num-mono w-36 rounded-lg border border-accent bg-bg-main px-2.5 py-1 text-xl font-bold text-text-primary outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-accent p-1.5 text-white hover:bg-accent-hover"
+                      aria-label="Simpan odometer"
+                    >
+                      <Check className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingOdo(false)}
+                      className="rounded-lg border border-border-studio p-1.5 text-text-muted"
+                      aria-label="Batal"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOdoInput(String(activeVehicle.currentOdometer));
+                      setEditingOdo(true);
+                    }}
+                    title="Klik untuk ubah odometer"
+                    className="num-mono mt-0.5 text-left text-3xl font-extrabold tracking-tight text-text-primary hover:text-accent"
+                  >
+                    {formatNumber(activeVehicle.currentOdometer)}{" "}
+                    <span className="text-base font-semibold text-text-muted">
+                      km
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* 3 Quick Pills */}
+              <div className="flex items-center gap-2">
+                {[10, 25, 50].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleQuickAdd(d)}
+                    className="num-mono rounded-full bg-bg-secondary px-3.5 py-1.5 text-xs font-bold text-text-primary transition-colors hover:bg-accent hover:text-white"
+                  >
+                    +{d}
+                  </button>
+                ))}
+              </div>
+
+              {/* 6 Paint Match Dots */}
+              <div
+                className="flex items-center gap-2 pt-1"
+                role="radiogroup"
+                aria-label="Paint Match"
+              >
+                {PAINT_SWATCHES.map((sw) => {
+                  const selected =
+                    (activeVehicle.paintColor ?? "teal") === sw.id;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => onSelectPaint(sw.id)}
+                      title={sw.label}
+                      aria-label={`Warna ${sw.label}`}
+                      aria-checked={selected}
+                      role="radio"
+                      className={`h-5 w-5 rounded-full border transition-transform ${
+                        selected
+                          ? "scale-110 ring-2 ring-accent ring-offset-2 ring-offset-bg-card"
+                          : "border-black/15 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Conditional Critical Brake Alert Strip */}
       {criticalBrakes.length > 0 && (
         <div
           role="alert"
-          className="flex flex-col justify-between gap-3 rounded-xl bg-[#E11D48] px-5 py-3.5 text-white sm:flex-row sm:items-center"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-[#E11D48] px-5 py-3 text-white"
         >
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
-            <div>
-              <div className="text-sm font-bold">
-                Peringatan Keselamatan Pengereman (&le; 20% sisa)
-              </div>
-              <p className="mt-0.5 text-xs text-white/90">
-                {criticalBrakes
-                  .map((b) => `${b.component.name} (${b.remainingPct}%)`)
-                  .join(", ")}{" "}
-                membutuhkan pemeriksaan segera.
-              </p>
-            </div>
+          <div className="flex items-center gap-2.5 text-xs font-bold">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>
+              Rem Kritis:{" "}
+              {criticalBrakes
+                .map((b) => `${shortPartName(b.component.name)} (${b.remainingPct}%)`)
+                .join(", ")}
+            </span>
           </div>
           <button
             type="button"
             onClick={() => onQuickService(criticalBrakes[0].component.id)}
-            className="shrink-0 rounded-lg bg-white px-3.5 py-2 text-xs font-bold text-[#E11D48] hover:bg-white/90"
+            className="shrink-0 rounded-full bg-white px-3.5 py-1 text-xs font-bold text-[#E11D48] hover:bg-white/90"
           >
-            Catat Ganti Rem
+            Catat Ganti
           </button>
         </div>
       )}
 
-      {/* 2-Column Split Garage Dashboard */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* LEFT COLUMN: Vehicle Card + 3-Size Widget Preview */}
-        <div className="space-y-4 lg:col-span-5">
-          {/* Paint-Matched Vehicle Card */}
-          <div className="overflow-hidden rounded-2xl border border-border-studio bg-bg-card">
+      {/* 3. Bento Grid Component Cards */}
+      <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        {visibleEval.map((ev) => {
+          const c = ev.component;
+          const statusWord =
+            ev.status === "Aman"
+              ? "Sisa"
+              : ev.status === "Segera Ganti"
+              ? "Perlu Ganti"
+              : "Terlewat";
+          const statusColor =
+            ev.status === "Aman"
+              ? "text-text-muted"
+              : ev.status === "Segera Ganti"
+              ? "text-[#D97706]"
+              : "text-[#E11D48]";
+
+          return (
             <div
-              className="h-2 w-full"
-              style={{ backgroundColor: paint.hex }}
-            />
-            <div className="p-5">
-              {/* Switcher row */}
+              key={c.id}
+              className="group flex flex-col justify-between gap-4 rounded-2xl border border-border-studio bg-bg-card p-5"
+            >
+              {/* Top: Icon + Short Name + Catat Ganti button */}
               <div className="flex items-center justify-between gap-2">
-                <select
-                  value={activeVehicle.id}
-                  onChange={(e) => onSelectVehicle(e.target.value)}
-                  aria-label="Pilih motor aktif"
-                  className="min-w-0 flex-1 rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent"
-                >
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={onEditVehicle}
-                  className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary"
-                  title="Edit motor"
-                  aria-label="Edit motor"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onAddVehicle}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs font-semibold text-accent hover:border-accent"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Motor
-                </button>
+                <div className="flex items-center gap-2">
+                  <CategoryIcon category={c.category} />
+                  <h3 className="text-sm font-bold text-text-primary">
+                    {shortPartName(c.name)}
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openAdjustModal(c)}
+                    className="rounded-lg p-1.5 text-text-muted opacity-0 transition-opacity hover:bg-bg-secondary hover:text-text-primary group-hover:opacity-100"
+                    aria-label={`Atur ${c.name}`}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteComponent(c.id)}
+                    className="rounded-lg p-1.5 text-text-muted opacity-0 transition-opacity hover:bg-[#E11D48]/10 hover:text-[#E11D48] group-hover:opacity-100"
+                    aria-label={`Hapus ${c.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onQuickService(c.id)}
+                    title="Catat Ganti"
+                    aria-label={`Catat Ganti ${c.name}`}
+                    className="rounded-lg border border-border-studio bg-bg-main p-1.5 text-[#0F766E] transition-colors hover:border-[#0F766E] hover:bg-[#0F766E] hover:text-white"
+                  >
+                    <Wrench className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Identity + Verdict */}
-              <div className="mt-4 flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="editorial-heading text-lg font-extrabold text-text-primary">
-                    {activeVehicle.name}
-                  </h2>
-                  <p className="num-mono text-xs text-text-muted">
-                    {activeVehicle.plateNumber} · {activeVehicle.year} ·{" "}
-                    {formatNumber(dailyKm, 1)} km/hr{" "}
-                    {isDynamicDailyKm ? "" : "(est.)"}
-                  </p>
-                </div>
-                <span
-                  className={`shrink-0 rounded-md border px-2 py-0.5 text-xs font-bold ${verdict.badgeClass}`}
-                >
-                  {verdict.label} · {healthScore}%
+              {/* Middle: Remaining KM + Short Status */}
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="num-mono text-2xl font-extrabold tracking-tight text-text-primary">
+                  {ev.kmRemaining <= 0
+                    ? `-${formatNumber(Math.abs(ev.kmRemaining))}`
+                    : formatNumber(ev.kmRemaining)}{" "}
+                  <span className="text-xs font-semibold text-text-muted">
+                    km
+                  </span>
+                </span>
+                <span className={`text-xs font-bold ${statusColor}`}>
+                  {statusWord}
                 </span>
               </div>
 
-              {/* Digital Odometer + Quick Add */}
-              <div className="mt-4 rounded-xl border border-border-studio bg-bg-main p-3.5">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                    <Gauge className="h-3.5 w-3.5 text-accent" />
-                    Odometer Digital
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onOpenWorkshopHandoff}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-accent hover:underline"
-                  >
-                    <ClipboardCheck className="h-3.5 w-3.5" />
-                    Mode Bengkel
-                  </button>
-                </div>
-
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="num-mono text-3xl font-extrabold text-text-primary">
-                    {formatNumber(activeVehicle.currentOdometer)}
-                  </span>
-                  <span className="text-xs font-semibold text-text-secondary">
-                    km
-                  </span>
-                </div>
-
-                <div className="mt-3 flex gap-2">
-                  {[10, 25, 50].map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => handleQuickAdd(d)}
-                      className="num-mono flex-1 rounded-lg border border-border-studio bg-bg-card py-1.5 text-xs font-semibold text-text-primary hover:border-accent hover:text-accent"
-                    >
-                      +{d} km
-                    </button>
-                  ))}
-                </div>
-
-                <form onSubmit={handleManualOdo} className="mt-2.5 flex gap-2">
-                  <input
-                    type="number"
-                    value={odoInput}
-                    onChange={(e) => {
-                      setOdoInput(e.target.value);
-                      setPendingRollback(null);
-                    }}
-                    min={0}
-                    aria-label="Input odometer manual"
-                    className="num-mono min-w-0 flex-1 rounded-lg border border-border-studio bg-bg-card px-2.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
-                  >
-                    Update
-                  </button>
-                </form>
-
-                {pendingRollback !== null && (
-                  <p className="mt-2 text-[11px] text-[#D97706]">
-                    Klik Update lagi untuk konfirmasi koreksi mundur ke{" "}
-                    {formatNumber(pendingRollback)} km.
-                  </p>
-                )}
-                {feedbackMsg && (
-                  <p className="mt-2 text-[11px] font-medium text-[#059669]">
-                    {feedbackMsg}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 3-Size Widget Preview (Kecil · Sedang · Besar) */}
-          <div className="rounded-2xl border border-border-studio bg-bg-card p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-bold text-text-primary">
-                Pratinjau Widget Kondisi
-              </span>
-              <div className="flex rounded-lg border border-border-studio bg-bg-main p-0.5">
-                {(["kecil", "sedang", "besar"] as WidgetSize[]).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => setWidgetSize(sz)}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize transition-colors ${
-                      widgetSize === sz
-                        ? "bg-accent text-white"
-                        : "text-text-muted hover:text-text-primary"
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {widgetSize === "kecil" && (
-              <div className="flex items-center justify-between rounded-xl border border-border-studio bg-bg-main p-3.5">
-                <div>
-                  <div className="text-[11px] font-medium text-text-muted">
-                    {activeVehicle.name}
-                  </div>
-                  <div className="num-mono text-2xl font-extrabold text-text-primary">
-                    {healthScore}%
-                  </div>
-                  <div className="text-xs font-semibold text-accent">
-                    {verdict.label}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[11px] text-text-muted">Terdekat</div>
-                  <div className="text-xs font-bold text-text-primary">
-                    {sortedEval[0]?.component.name ?? "—"}
-                  </div>
-                  <div
-                    className={`num-mono text-[11px] font-semibold ${
-                      sortedEval[0]
-                        ? getStatusTextColor(sortedEval[0].status)
-                        : ""
-                    }`}
-                  >
-                    {sortedEval[0]?.triggerLabel ?? ""}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {widgetSize === "sedang" && (
-              <div className="space-y-2.5 rounded-xl border border-border-studio bg-bg-main p-3.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-text-primary">
-                    {verdict.label} ({healthScore}%)
-                  </span>
-                  <span className="num-mono text-text-muted">
-                    {formatNumber(activeVehicle.currentOdometer)} km
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {top4ForWidget.map((ev) => (
-                    <div
-                      key={ev.component.id}
-                      className="rounded-lg border border-border-studio bg-bg-card p-2 text-center"
-                    >
-                      <div className="truncate text-[10px] font-semibold text-text-secondary">
-                        {ev.component.name.split(" ")[0]}
-                      </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-bg-secondary">
-                        <div
-                          className={`h-full ${getStatusBarColor(ev.status)}`}
-                          style={{ width: `${Math.max(8, ev.remainingPct)}%` }}
-                        />
-                      </div>
-                      <div className="num-mono mt-1 text-[10px] font-bold text-text-primary">
-                        {ev.remainingPct}%
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {widgetSize === "besar" && (
-              <div className="space-y-2 rounded-xl border border-border-studio bg-bg-main p-3.5">
-                <div className="flex items-center justify-between border-b border-border-studio pb-2 text-xs">
-                  <span className="font-bold text-text-primary">
-                    {activeVehicle.name} · {verdict.label}
-                  </span>
-                  <span className="num-mono font-bold text-accent">
-                    {healthScore}%
-                  </span>
-                </div>
-                {top4ForWidget.map((ev) => (
-                  <div
-                    key={ev.component.id}
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="truncate font-medium text-text-primary">
-                      {ev.component.name}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-bg-secondary">
-                        <div
-                          className={`h-full ${getStatusBarColor(ev.status)}`}
-                          style={{ width: `${Math.max(8, ev.remainingPct)}%` }}
-                        />
-                      </div>
-                      <span className="num-mono w-8 text-right text-[11px] font-bold text-text-primary">
-                        {ev.remainingPct}%
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: Urgent-First Component List */}
-        <div className="rounded-2xl border border-border-studio bg-bg-card p-5 lg:col-span-7">
-          <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-base font-bold text-text-primary">
-                Daftar Komponen (Urut Paling Mendesak)
-              </h2>
-              <p className="text-xs text-text-muted">
-                Dual-Trigger: dihitung dari selisih km &amp; bulan sejak servis
-                terakhir.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => openAdjustModal()}
-              className="inline-flex items-center gap-1 rounded-lg border border-border-studio bg-bg-main px-3 py-1.5 text-xs font-semibold text-text-primary hover:bg-bg-secondary"
-            >
-              <Plus className="h-3.5 w-3.5 text-accent" />
-              Komponen Kustom
-            </button>
-          </div>
-
-          <div className="space-y-2.5">
-            {displayedEval.map((ev) => {
-              const c = ev.component;
-              return (
+              {/* Bottom: Thick Progress Bar */}
+              <div className="h-2 w-full overflow-hidden rounded-full bg-bg-secondary">
                 <div
-                  key={c.id}
-                  className="rounded-xl border border-border-studio bg-bg-main p-3.5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-text-primary">
-                          {c.name}
-                        </span>
-                        <StatusBadge status={ev.status} />
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-text-secondary">
-                        <span className={getStatusTextColor(ev.status)}>
-                          {ev.triggerLabel}
-                        </span>{" "}
-                        · Est. jatuh tempo{" "}
-                        <span className="num-mono font-medium">
-                          {formatDateID(ev.nextServiceDate)}
-                        </span>{" "}
-                        · Est. {formatRupiah(c.estimatedCost)}
-                      </p>
-                    </div>
+                  className={`h-full rounded-full ${getStatusBarColor(
+                    ev.status
+                  )}`}
+                  style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </section>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openAdjustModal(c)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border-studio bg-bg-card px-2 py-1 text-[11px] font-medium text-text-secondary hover:text-text-primary"
-                        title="Atur Umur Pakai"
-                      >
-                        <SlidersHorizontal className="h-3 w-3" />
-                        Atur
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteComponent(c.id)}
-                        className="rounded-lg border border-border-studio bg-bg-card p-1 text-text-muted hover:text-[#E11D48]"
-                        aria-label={`Hapus ${c.name}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onQuickService(c.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent-hover"
-                      >
-                        <Wrench className="h-3 w-3" />
-                        Catat Ganti
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 flex items-center gap-3">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-bg-secondary">
-                      <div
-                        className={`h-full rounded-full ${getStatusBarColor(
-                          ev.status
-                        )}`}
-                        style={{ width: `${Math.max(4, ev.remainingPct)}%` }}
-                      />
-                    </div>
-                    <span className="num-mono w-10 text-right text-xs font-bold text-text-primary">
-                      {ev.remainingPct}%
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {sortedEval.length > 6 && (
-            <button
-              type="button"
-              onClick={() => setShowAllParts((prev) => !prev)}
-              className="mt-3 w-full rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-            >
-              {showAllParts
-                ? "Tampilkan 6 Komponen Teratas"
-                : `Lihat Semua ${sortedEval.length} Komponen`}
-            </button>
-          )}
-        </div>
+      {/* Compact Footer Controls for Bento Grid */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setShowAllParts((prev) => !prev)}
+          className="rounded-full border border-border-studio bg-bg-card px-4 py-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary"
+        >
+          {showAllParts
+            ? "Ringkas (3)"
+            : `Semua Komponen (${sortedEval.length})`}
+        </button>
+        <button
+          type="button"
+          onClick={() => openAdjustModal()}
+          className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-card px-4 py-1.5 text-xs font-semibold text-accent hover:border-accent"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Komponen
+        </button>
       </div>
 
-      {/* Adjust Lifespan / Custom Component Modal */}
+      {/* Adjust / Add Custom Component Modal */}
       {lifespanModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-xl border border-border-studio bg-bg-card shadow-lg">
+          <div className="w-full max-w-md rounded-2xl border border-border-studio bg-bg-card">
             <div className="flex items-center justify-between border-b border-border-studio px-5 py-4">
               <h3 className="text-sm font-bold text-text-primary">
-                {editingComp
-                  ? `Atur Umur Pakai: ${editingComp.name}`
-                  : "Tambah Komponen Kustom"}
+                {editingComp ? editingComp.name : "Komponen Kustom"}
               </h3>
               <button
                 type="button"
@@ -735,6 +721,6 @@ export function GarageDashboard({
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

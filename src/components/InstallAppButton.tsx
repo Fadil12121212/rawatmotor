@@ -8,7 +8,13 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-export function InstallAppButton({ compact = false }: { compact?: boolean }) {
+export function InstallAppButton({
+  compact = false,
+  iconOnly = false,
+}: {
+  compact?: boolean;
+  iconOnly?: boolean;
+}) {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -55,13 +61,18 @@ export function InstallAppButton({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={handleClick}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent ${
-          compact ? "px-2.5 py-1.5 text-[11px]" : "w-full px-3 py-2 text-xs"
-        }`}
-        title="Pasang aplikasi untuk akses offline di bengkel"
+        className={
+          iconOnly
+            ? "flex h-9 w-9 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-accent"
+            : `inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent ${
+                compact ? "px-2.5 py-1.5 text-[11px]" : "w-full px-3 py-2 text-xs"
+              }`
+        }
+        aria-label="Pasang Aplikasi"
+        title="Pasang Aplikasi (PWA Offline)"
       >
-        <Download className="h-3.5 w-3.5 text-accent" />
-        <span>Pasang Aplikasi</span>
+        <Download className="h-4 w-4 text-accent" />
+        {!iconOnly && <span>Pasang Aplikasi</span>}
       </button>
 
       {showIosGuide && (

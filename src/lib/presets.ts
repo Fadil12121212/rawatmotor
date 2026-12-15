@@ -23,7 +23,7 @@ export const PAINT_SWATCHES: PaintSwatch[] = [
   },
   { id: "red", label: "Merah", hex: "#DC2626", textOnColor: "#FFFFFF" },
   { id: "blue", label: "Biru", hex: "#2563EB", textOnColor: "#FFFFFF" },
-  { id: "yellow", label: "Kuning", hex: "#D97706", textOnColor: "#FFFFFF" },
+  { id: "yellow", label: "Kuning", hex: "#EAB308", textOnColor: "#18181B" },
 ];
 
 export function getPaintSwatch(id?: PaintColorId): PaintSwatch {

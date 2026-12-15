@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Download, Plus, Route, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Download,
+  Fuel,
+  Plus,
+  Route,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { FUEL_PRICE_PRESETS } from "@/lib/presets";
 import {
   createUniqueId,
   formatDateID,
+  formatNumber,
+  formatRupiah,
   getTodayISO,
 } from "@/lib/calculations";
 import {
@@ -12,153 +22,104 @@ import {
   downloadShareCardPNG,
   renderShareCardCanvas,
 } from "@/lib/shareCardCanvas";
-import { ComponentEvaluation, TripLog, Vehicle } from "@/types/rawatmotor";
+import {
+  ComponentEvaluation,
+  FuelLog,
+  RawatMotorStore,
+  TripLog,
+  Vehicle,
+} from "@/types/rawatmotor";
 
-const SHARE_FORMATS: {
-  id: ShareCardFormat;
-  label: string;
-  desc: string;
-}[] = [
-  {
-    id: "card-only",
-    label: "Hanya Kartu",
-    desc: "Kartu bersih 1:1 siap bagikan",
-  },
-  {
-    id: "with-backdrop",
-    label: "Dengan Latar 9:16",
-    desc: "Latar penuh siap Instagram Story",
-  },
-  {
-    id: "transparent-sticker",
-    label: "Stiker Transparan",
-    desc: "Tempel di atas foto motormu",
-  },
-  {
-    id: "route-decal",
-    label: "Decal Rute",
-    desc: "Tipografi besar transparan",
-  },
-  {
-    id: "wear-receipt",
-    label: "Struk Keausan Kertas",
-    desc: "Struk kasir bergerigi & rincian %",
-  },
-  {
-    id: "transparent-wear-receipt",
-    label: "Struk Transparan",
-    desc: "Struk keausan tanpa latar",
-  },
+const SHARE_FORMATS: { id: ShareCardFormat; label: string }[] = [
+  { id: "card-only", label: "Hanya Kartu" },
+  { id: "with-backdrop", label: "Dengan Latar 9:16" },
+  { id: "transparent-sticker", label: "Stiker Transparan" },
+  { id: "route-decal", label: "Decal Rute" },
+  { id: "wear-receipt", label: "Struk Keausan Kertas" },
+  { id: "transparent-wear-receipt", label: "Struk Transparan" },
 ];
-
-interface SharePreviewCardProps {
-  format: ShareCardFormat;
-  label: string;
-  desc: string;
-  vehicle: Vehicle;
-  trip: TripLog;
-  evaluations: ComponentEvaluation[];
-}
-
-function SharePreviewCard({
-  format,
-  label,
-  desc,
-  vehicle,
-  trip,
-  evaluations,
-}: SharePreviewCardProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    if (canvasRef.current) {
-      renderShareCardCanvas(
-        canvasRef.current,
-        format,
-        vehicle,
-        trip,
-        evaluations
-      );
-    }
-  }, [format, vehicle, trip, evaluations]);
-
-  const isTransparent =
-    format === "transparent-sticker" ||
-    format === "route-decal" ||
-    format === "transparent-wear-receipt";
-
-  return (
-    <div className="flex w-64 shrink-0 flex-col justify-between rounded-xl border border-border-studio bg-bg-main p-3">
-      <div>
-        <div
-          className={`flex h-56 items-center justify-center overflow-hidden rounded-lg border border-border-studio ${
-            isTransparent
-              ? "bg-zinc-800 bg-[radial-gradient(#52525b_1px,transparent_1px)] [background-size:12px_12px]"
-              : "bg-bg-secondary"
-          }`}
-        >
-          <canvas
-            ref={canvasRef}
-            className="max-h-full max-w-full object-contain"
-          />
-        </div>
-        <div className="mt-2.5">
-          <div className="text-xs font-bold text-text-primary">{label}</div>
-          <div className="text-[11px] text-text-muted">{desc}</div>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={() =>
-          downloadShareCardPNG(format, vehicle, trip, evaluations)
-        }
-        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
-      >
-        <Download className="h-3.5 w-3.5" />
-        Unduh PNG
-      </button>
-    </div>
-  );
-}
 
 interface TripShareStudioProps {
   vehicle: Vehicle;
   evaluations: ComponentEvaluation[];
+  averageKmPerLiter: number | null;
+  averageCostPerKm: number | null;
   onAddTrip: (trip: TripLog) => void;
   onDeleteTrip: (tripId: string) => void;
+  onAddFuelLog: (log: FuelLog) => void;
+  onExportBackup: () => void;
+  onImportBackup: (imported: RawatMotorStore) => void;
 }
 
 export function TripShareStudio({
   vehicle,
   evaluations,
+  averageKmPerLiter,
+  averageCostPerKm,
   onAddTrip,
   onDeleteTrip,
+  onAddFuelLog,
+  onExportBackup,
+  onImportBackup,
 }: TripShareStudioProps) {
   const [tripTitle, setTripTitle] = useState("");
   const [tripDistance, setTripDistance] = useState("");
   const [tripDuration, setTripDuration] = useState("");
 
-  const trips = [...(vehicle.tripLogs ?? [])].sort(
-    (a, b) => b.date.localeCompare(a.date) || b.endOdometer - a.endOdometer
+  // Fuel compact form
+  const [fuelType, setFuelType] = useState(FUEL_PRICE_PRESETS[1].name);
+  const [pricePerLiter, setPricePerLiter] = useState(
+    String(FUEL_PRICE_PRESETS[1].pricePerLiter)
   );
+  const [fuelCost, setFuelCost] = useState("50000");
+  const [isFullTank, setIsFullTank] = useState(true);
+  const [fuelFeedback, setFuelFeedback] = useState<string | null>(null);
 
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [selectedFormat, setSelectedFormat] =
+    useState<ShareCardFormat>("wear-receipt");
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const trips = useMemo(
+    () =>
+      [...(vehicle.tripLogs ?? [])].sort(
+        (a, b) => b.date.localeCompare(a.date) || b.endOdometer - a.endOdometer
+      ),
+    [vehicle.tripLogs]
+  );
   const [selectedTripId, setSelectedTripId] = useState<string>(
     trips[0]?.id ?? ""
   );
 
-  const activeTrip: TripLog =
-    trips.find((t) => t.id === selectedTripId) ??
-    trips[0] ?? {
-      id: "preview-trip",
-      date: getTodayISO(),
-      title: "Perjalanan Harian",
-      distanceKm: 24,
-      durationMinutes: 42,
-      avgSpeedKmh: 34.3,
-      startOdometer: Math.max(0, vehicle.currentOdometer - 24),
-      endOdometer: vehicle.currentOdometer,
-    };
+  const activeTrip: TripLog = useMemo(
+    () =>
+      trips.find((t) => t.id === selectedTripId) ??
+      trips[0] ?? {
+        id: "preview-trip",
+        date: getTodayISO(),
+        title: "Perjalanan Harian",
+        distanceKm: 24,
+        durationMinutes: 42,
+        avgSpeedKmh: 34.3,
+        startOdometer: Math.max(0, vehicle.currentOdometer - 24),
+        endOdometer: vehicle.currentOdometer,
+      },
+    [trips, selectedTripId, vehicle.currentOdometer]
+  );
+
+  useEffect(() => {
+    if (canvasRef.current) {
+      renderShareCardCanvas(
+        canvasRef.current,
+        selectedFormat,
+        vehicle,
+        activeTrip,
+        evaluations
+      );
+    }
+  }, [selectedFormat, vehicle, activeTrip, evaluations]);
 
   const handleTripSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -186,120 +147,295 @@ export function TripShareStudio({
     setTripDuration("");
   };
 
+  const handleFuelSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const price = Math.max(1000, Math.round(Number(pricePerLiter) || 12100));
+    const total = Math.max(1000, Math.round(Number(fuelCost) || 50000));
+    const liters = Math.round((total / price) * 100) / 100;
+
+    onAddFuelLog({
+      id: createUniqueId("fuel"),
+      date: getTodayISO(),
+      odometer: vehicle.currentOdometer,
+      fuelType,
+      pricePerLiter: price,
+      liters,
+      totalCost: total,
+      isFullTank,
+    });
+    setFuelFeedback(`${formatNumber(liters, 2)} L ${fuelType} dicatat`);
+    setTimeout(() => setFuelFeedback(null), 2500);
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as RawatMotorStore;
+        if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.vehicles)) {
+          setBackupMsg("Format JSON tidak valid");
+          return;
+        }
+        onImportBackup(parsed);
+        setBackupMsg(`${parsed.vehicles.length} motor dipulihkan`);
+      } catch {
+        setBackupMsg("Gagal membaca file");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const isTransparent =
+    selectedFormat === "transparent-sticker" ||
+    selectedFormat === "route-decal" ||
+    selectedFormat === "transparent-wear-receipt";
+
   return (
-    <section
-      id="trip-studio"
-      className="rounded-2xl border border-border-studio bg-bg-card p-5 sm:p-7"
-    >
-      <div className="mb-5 flex flex-col justify-between gap-3 md:flex-row md:items-end">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-accent">
-            <Route className="h-3.5 w-3.5" />
-            <span>CATAT PERJALANAN & STUDIO BAGIKAN</span>
-          </div>
-          <h2 className="editorial-heading mt-1 text-2xl font-extrabold text-text-primary sm:text-3xl">
-            Setiap perjalanan, terhitung dan siap dibagikan.
-          </h2>
-        </div>
-        <p className="max-w-md text-xs text-text-secondary">
-          Catat jarak &amp; durasi perjalanan untuk menambah odometer otomatis
-          dan unduh 6 format kartu maupun struk keausan `.PNG`.
-        </p>
-      </div>
-
-      {/* Trip Logger Form */}
-      <form
-        onSubmit={handleTripSubmit}
-        className="grid grid-cols-1 gap-2.5 rounded-xl border border-border-studio bg-bg-main p-4 sm:grid-cols-12"
-      >
-        <input
-          type="text"
-          value={tripTitle}
-          onChange={(e) => setTripTitle(e.target.value)}
-          placeholder="Judul rute (misal: Sunmori Lembang / Komuter Kantor)"
-          className="rounded-lg border border-border-studio bg-bg-card px-3 py-2 text-xs text-text-primary outline-none focus:border-accent sm:col-span-5"
-        />
-        <input
-          type="number"
-          value={tripDistance}
-          onChange={(e) => setTripDistance(e.target.value)}
-          min={1}
-          placeholder="Jarak (km)"
-          className="num-mono rounded-lg border border-border-studio bg-bg-card px-3 py-2 text-xs text-text-primary outline-none focus:border-accent sm:col-span-3"
-          required
-        />
-        <input
-          type="number"
-          value={tripDuration}
-          onChange={(e) => setTripDuration(e.target.value)}
-          min={1}
-          placeholder="Durasi (menit)"
-          className="num-mono rounded-lg border border-border-studio bg-bg-card px-3 py-2 text-xs text-text-primary outline-none focus:border-accent sm:col-span-2"
-          required
-        />
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-1 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:bg-accent-hover sm:col-span-2"
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Left Column (5): Trip Logger + Fuel Full-to-Full + Backup JSON */}
+      <div className="space-y-5 lg:col-span-5">
+        {/* Compact Trip Logger */}
+        <form
+          onSubmit={handleTripSubmit}
+          className="space-y-3 rounded-2xl border border-border-studio bg-bg-card p-5"
         >
-          <Plus className="h-3.5 w-3.5" />
-          Catat Trip
-        </button>
-      </form>
+          <div className="flex items-center gap-2">
+            <Route className="h-4 w-4 text-[#0F766E]" />
+            <h2 className="text-sm font-bold text-text-primary">
+              Catat Perjalanan
+            </h2>
+          </div>
 
-      {/* Recent Trips Selector */}
-      {trips.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-text-secondary">
-            Pilih Trip untuk Pratinjau:
-          </span>
-          {trips.slice(0, 5).map((t) => {
-            const active = activeTrip.id === t.id;
-            return (
-              <div
-                key={t.id}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
-                  active
-                    ? "border-accent bg-accent/10 font-semibold text-accent"
+          <input
+            type="text"
+            value={tripTitle}
+            onChange={(e) => setTripTitle(e.target.value)}
+            placeholder="Rute"
+            className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            <input
+              type="number"
+              value={tripDistance}
+              onChange={(e) => setTripDistance(e.target.value)}
+              min={1}
+              placeholder="Jarak (km)"
+              className="num-mono rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+              required
+            />
+            <input
+              type="number"
+              value={tripDuration}
+              onChange={(e) => setTripDuration(e.target.value)}
+              min={1}
+              placeholder="Durasi (menit)"
+              className="num-mono rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-accent py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Simpan Trip
+          </button>
+
+          {trips.length > 0 && (
+            <div className="space-y-1.5 border-t border-border-studio pt-3">
+              {trips.slice(0, 3).map((t) => {
+                const active = activeTrip.id === t.id;
+                return (
+                  <div
+                    key={t.id}
+                    className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs ${
+                      active
+                        ? "border-accent bg-accent/10 font-semibold text-accent"
+                        : "border-border-studio bg-bg-main text-text-secondary"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTripId(t.id)}
+                      className="min-w-0 flex-1 truncate text-left"
+                    >
+                      {t.title} ·{" "}
+                      <span className="num-mono">{t.distanceKm} km</span> ·{" "}
+                      {formatDateID(t.date)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteTrip(t.id)}
+                      className="ml-2 text-text-muted hover:text-[#E11D48]"
+                      aria-label={`Hapus ${t.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </form>
+
+        {/* Compact Fuel Full-to-Full */}
+        <form
+          onSubmit={handleFuelSubmit}
+          className="space-y-3 rounded-2xl border border-border-studio bg-bg-card p-5"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Fuel className="h-4 w-4 text-[#0F766E]" />
+              <h2 className="text-sm font-bold text-text-primary">
+                Catatan BBM
+              </h2>
+            </div>
+            <span className="num-mono text-xs font-bold text-accent">
+              {averageKmPerLiter !== null
+                ? `${formatNumber(averageKmPerLiter, 1)} km/L`
+                : "— km/L"}
+              {averageCostPerKm !== null
+                ? ` · ${formatRupiah(averageCostPerKm)}/km`
+                : ""}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {FUEL_PRICE_PRESETS.map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => {
+                  setFuelType(p.name);
+                  setPricePerLiter(String(p.pricePerLiter));
+                }}
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                  fuelType === p.name
+                    ? "border-accent bg-accent/10 text-accent"
                     : "border-border-studio bg-bg-main text-text-secondary"
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setSelectedTripId(t.id)}
-                  className="text-left"
-                >
-                  {t.title} ·{" "}
-                  <span className="num-mono">{t.distanceKm} km</span> (
-                  {formatDateID(t.date)})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteTrip(t.id)}
-                  className="text-text-muted hover:text-[#E11D48]"
-                  aria-label={`Hapus trip ${t.title}`}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                {p.name}
+              </button>
+            ))}
+          </div>
 
-      {/* 6-Format Share Carousel */}
-      <div className="mt-5 flex gap-4 overflow-x-auto pb-2">
-        {SHARE_FORMATS.map((fmt) => (
-          <SharePreviewCard
-            key={fmt.id}
-            format={fmt.id}
-            label={fmt.label}
-            desc={fmt.desc}
-            vehicle={vehicle}
-            trip={activeTrip}
-            evaluations={evaluations}
+          <div className="grid grid-cols-2 gap-2.5">
+            <input
+              type="number"
+              value={fuelCost}
+              onChange={(e) => setFuelCost(e.target.value)}
+              min={1000}
+              step={500}
+              placeholder="Nominal (Rp)"
+              className="num-mono rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+              required
+            />
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary">
+              <input
+                type="checkbox"
+                checked={isFullTank}
+                onChange={(e) => setIsFullTank(e.target.checked)}
+                className="accent-accent"
+              />
+              Full Tank
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="submit"
+              className="flex-1 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent hover:text-accent"
+            >
+              Simpan BBM
+            </button>
+            {fuelFeedback && (
+              <span className="text-[11px] font-medium text-[#059669]">
+                {fuelFeedback}
+              </span>
+            )}
+          </div>
+        </form>
+
+        {/* Export / Import JSON */}
+        <div className="flex items-center gap-2 rounded-2xl border border-border-studio bg-bg-card p-4">
+          <button
+            type="button"
+            onClick={onExportBackup}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent"
+          >
+            <Download className="h-3.5 w-3.5 text-accent" />
+            Ekspor .JSON
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent"
+          >
+            <Upload className="h-3.5 w-3.5 text-accent" />
+            Impor .JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleImportFile}
+            className="hidden"
           />
-        ))}
+          {backupMsg && (
+            <span className="text-[11px] font-medium text-accent">
+              {backupMsg}
+            </span>
+          )}
+        </div>
       </div>
-    </section>
+
+      {/* Right Column (7): Live 6-Format PNG Preview + 1-Click Download */}
+      <div className="flex flex-col justify-between rounded-2xl border border-border-studio bg-bg-card p-5 lg:col-span-7">
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {SHARE_FORMATS.map((fmt) => (
+            <button
+              key={fmt.id}
+              type="button"
+              onClick={() => setSelectedFormat(fmt.id)}
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                selectedFormat === fmt.id
+                  ? "border-accent bg-accent text-white"
+                  : "border-border-studio bg-bg-main text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {fmt.label}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className={`flex h-96 items-center justify-center overflow-hidden rounded-xl border border-border-studio p-3 ${
+            isTransparent
+              ? "bg-zinc-800 bg-[radial-gradient(#52525b_1px,transparent_1px)] [background-size:12px_12px]"
+              : "bg-bg-main"
+          }`}
+        >
+          <canvas
+            ref={canvasRef}
+            className="max-h-full max-w-full object-contain"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            downloadShareCardPNG(selectedFormat, vehicle, activeTrip, evaluations)
+          }
+          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-bold text-white hover:bg-accent-hover"
+        >
+          <Download className="h-4 w-4" />
+          Unduh PNG
+        </button>
+      </div>
+    </div>
   );
 }
