@@ -71,16 +71,24 @@ export function RawatMotorApp() {
   >(null);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      setStore(loadStore());
+    const syncFromStorage = () => {
+      const fresh = loadStore();
+      setStore(fresh);
       setIsDark(document.documentElement.classList.contains("dark"));
-    });
+      setBikePhotos({});
+    };
+
+    const frame = window.requestAnimationFrame(syncFromStorage);
+    window.addEventListener("rawatmotor-storage-updated", syncFromStorage);
 
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("rawatmotor-storage-updated", syncFromStorage);
+    };
   }, []);
 
   const updateStore = (updater: (prev: RawatMotorStore) => RawatMotorStore) => {
@@ -345,34 +353,6 @@ export function RawatMotorApp() {
     }));
   };
 
-  const handleExportBackup = () => {
-    if (!store) return;
-    const today = getTodayISO();
-    const updated = { ...store, lastBackupAt: today };
-    setStore(updated);
-    saveStore(updated);
-
-    const blob = new Blob([JSON.stringify(updated, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rawatmotor-backup-${today}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  const handleImportBackup = (imported: RawatMotorStore) => {
-    const next: RawatMotorStore = {
-      ...imported,
-      activeVehicleId:
-        imported.activeVehicleId ?? imported.vehicles[0]?.id ?? null,
-    };
-    setStore(next);
-    saveStore(next);
-  };
-
   const openQuickService = (componentId: string) => {
     setPreselectedComponentId(componentId);
     setServiceModalOpen(true);
@@ -621,8 +601,6 @@ export function RawatMotorApp() {
                 onAddTrip={handleAddTrip}
                 onDeleteTrip={handleDeleteTrip}
                 onAddFuelLog={handleAddFuelLog}
-                onExportBackup={handleExportBackup}
-                onImportBackup={handleImportBackup}
               />
             )}
           </>

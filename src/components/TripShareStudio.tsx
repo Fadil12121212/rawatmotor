@@ -23,9 +23,12 @@ import {
   renderShareCardCanvas,
 } from "@/lib/shareCardCanvas";
 import {
+  exportFullBackupJson,
+  importFullBackupJson,
+} from "@/lib/storage";
+import {
   ComponentEvaluation,
   FuelLog,
-  RawatMotorStore,
   TripLog,
   Vehicle,
 } from "@/types/rawatmotor";
@@ -48,8 +51,6 @@ interface TripShareStudioProps {
   onAddTrip: (trip: TripLog) => void;
   onDeleteTrip: (tripId: string) => void;
   onAddFuelLog: (log: FuelLog) => void;
-  onExportBackup: () => void;
-  onImportBackup: (imported: RawatMotorStore) => void;
 }
 
 export function TripShareStudio({
@@ -61,8 +62,6 @@ export function TripShareStudio({
   onAddTrip,
   onDeleteTrip,
   onAddFuelLog,
-  onExportBackup,
-  onImportBackup,
 }: TripShareStudioProps) {
   const [tripTitle, setTripTitle] = useState("");
   const [tripDistance, setTripDistance] = useState("");
@@ -77,7 +76,12 @@ export function TripShareStudio({
   const [isFullTank, setIsFullTank] = useState(true);
   const [fuelFeedback, setFuelFeedback] = useState<string | null>(null);
 
-  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedFormat, setSelectedFormat] =
@@ -170,25 +174,52 @@ export function TripShareStudio({
     setTimeout(() => setFuelFeedback(null), 2500);
   };
 
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleExportClick = async () => {
+    if (isExporting || isImporting) return;
+    setIsExporting(true);
+    setBackupStatus(null);
+    try {
+      const res = await exportFullBackupJson();
+      setBackupStatus({
+        type: "ok",
+        text: `Cadangan tersimpan · ${res.vehicleCount} motor, ${res.photoCount} foto`,
+      });
+      setTimeout(() => setBackupStatus(null), 5000);
+    } catch {
+      setBackupStatus({
+        type: "err",
+        text: "Gagal mengekspor cadangan.",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as RawatMotorStore;
-        if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.vehicles)) {
-          setBackupMsg("Format JSON tidak valid");
-          return;
-        }
-        onImportBackup(parsed);
-        setBackupMsg(`${parsed.vehicles.length} motor dipulihkan`);
-      } catch {
-        setBackupMsg("Gagal membaca file");
-      }
-    };
-    reader.readAsText(file);
     e.target.value = "";
+    if (!file || isImporting || isExporting) return;
+
+    setIsImporting(true);
+    setBackupStatus(null);
+    try {
+      const res = await importFullBackupJson(file);
+      setBackupStatus({
+        type: "ok",
+        text: `Data dipulihkan · ${res.vehicleCount} motor, ${res.photoCount} foto`,
+      });
+      setTimeout(() => setBackupStatus(null), 5000);
+    } catch (err) {
+      setBackupStatus({
+        type: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Berkas bukan cadangan RawatMotor yang valid.",
+      });
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   const isTransparent =
@@ -363,35 +394,48 @@ export function TripShareStudio({
           </div>
         </form>
 
-        {/* Export / Import JSON */}
-        <div className="flex items-center gap-2 rounded-2xl border border-border-studio bg-bg-card p-4">
-          <button
-            type="button"
-            onClick={onExportBackup}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent"
-          >
-            <Download className="h-3.5 w-3.5 text-accent" />
-            Ekspor .JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent"
-          >
-            <Upload className="h-3.5 w-3.5 text-accent" />
-            Impor .JSON
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
-          {backupMsg && (
-            <span className="text-[11px] font-medium text-accent">
-              {backupMsg}
-            </span>
+        {/* Export / Import JSON (with IndexedDB Photos) */}
+        <div className="space-y-2.5 rounded-2xl border border-border-studio bg-bg-card p-4">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={isExporting || isImporting}
+              onClick={handleExportClick}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5 text-accent" />
+              <span>{isExporting ? "Menyimpan..." : "Ekspor .JSON"}</span>
+              <span className="rounded-full bg-[#0F766E]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
+                Termasuk Foto
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={isExporting || isImporting}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent disabled:opacity-50"
+            >
+              <Upload className="h-3.5 w-3.5 text-accent" />
+              <span>{isImporting ? "Memulihkan..." : "Impor .JSON"}</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+          </div>
+          {backupStatus && (
+            <div
+              className={`text-center text-[11px] font-semibold ${
+                backupStatus.type === "ok"
+                  ? "text-[#059669] dark:text-[#34D399]"
+                  : "text-[#E11D48] dark:text-[#FB7185]"
+              }`}
+            >
+              {backupStatus.text}
+            </div>
           )}
         </div>
       </div>

@@ -125,6 +125,16 @@ export interface RawatMotorStore {
   lastBackupAt: string | null;
 }
 
+export interface RawatMotorBackupPayload {
+  app: "rawatmotor";
+  version: 2;
+  exportedAt: string;
+  data: RawatMotorStore & {
+    theme?: string;
+  };
+  photos?: Record<string, string>;
+}
+
 export interface ComponentEvaluation {
   component: MaintenanceComponent;
   kmUsed: number;

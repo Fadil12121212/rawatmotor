@@ -1,6 +1,10 @@
-import { RawatMotorStore, Vehicle } from "@/types/rawatmotor";
+import { RawatMotorBackupPayload, RawatMotorStore, Vehicle } from "@/types/rawatmotor";
 import { createPresetComponents } from "@/lib/presets";
 import { addDaysISO, getTodayISO } from "@/lib/calculations";
+import {
+  exportAllPhotosAsDataUrls,
+  importPhotosFromDataUrls,
+} from "@/lib/photoStorage";
 
 export const STORAGE_KEY = "rawatmotor_v2";
 export const THEME_KEY = "rawatmotor-theme";
@@ -244,4 +248,149 @@ export function saveStore(store: RawatMotorStore): void {
   } catch {
     // Ignore quota errors gracefully
   }
+}
+
+export async function exportFullBackupJson(): Promise<{
+  filename: string;
+  vehicleCount: number;
+  photoCount: number;
+}> {
+  const today = getTodayISO();
+  const current = loadStore();
+  const updated: RawatMotorStore = {
+    ...current,
+    lastBackupAt: today,
+  };
+  saveStore(updated);
+
+  const vehicleIds = updated.vehicles.map((v) => v.id);
+  const photos = await exportAllPhotosAsDataUrls(vehicleIds);
+  const photoCount = Object.keys(photos).length;
+
+  let theme: string | undefined;
+  try {
+    theme = window.localStorage.getItem(THEME_KEY) ?? undefined;
+  } catch {
+    theme = undefined;
+  }
+
+  const payload: RawatMotorBackupPayload = {
+    app: "rawatmotor",
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    data: {
+      ...updated,
+      theme,
+    },
+    photos,
+  };
+
+  const filename = `rawatmotor-backup-${today}.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  return {
+    filename,
+    vehicleCount: updated.vehicles.length,
+    photoCount,
+  };
+}
+
+export async function importFullBackupJson(file: File): Promise<{
+  vehicleCount: number;
+  photoCount: number;
+}> {
+  const text = await file.text();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error("Berkas bukan JSON yang valid.");
+  }
+
+  if (!raw || typeof raw !== "object") {
+    throw new Error("Struktur berkas cadangan tidak valid.");
+  }
+
+  const obj = raw as Record<string, unknown>;
+  let restoredStore: RawatMotorStore | null = null;
+  let photosMap: Record<string, string> | undefined;
+  let restoredTheme: string | undefined;
+
+  // Format v2: RawatMotorBackupPayload
+  if (
+    obj.app === "rawatmotor" &&
+    obj.data &&
+    typeof obj.data === "object" &&
+    Array.isArray((obj.data as Record<string, unknown>).vehicles)
+  ) {
+    const dataObj = obj.data as RawatMotorStore & { theme?: string };
+    restoredTheme = typeof dataObj.theme === "string" ? dataObj.theme : undefined;
+    restoredStore = {
+      version: 2,
+      activeVehicleId:
+        dataObj.activeVehicleId ?? dataObj.vehicles[0]?.id ?? null,
+      vehicles: dataObj.vehicles,
+      hasSampleData: Boolean(dataObj.hasSampleData),
+      lastBackupAt: dataObj.lastBackupAt ?? getTodayISO(),
+    };
+    if (obj.photos && typeof obj.photos === "object") {
+      photosMap = obj.photos as Record<string, string>;
+    }
+  } else if (Array.isArray(obj.vehicles)) {
+    // Backward-compatible legacy flat format (v1 or v2 without payload wrapper)
+    const legacy = obj as unknown as RawatMotorStore;
+    restoredStore = {
+      version: 2,
+      activeVehicleId:
+        legacy.activeVehicleId ?? legacy.vehicles[0]?.id ?? null,
+      vehicles: legacy.vehicles,
+      hasSampleData: Boolean(legacy.hasSampleData),
+      lastBackupAt: legacy.lastBackupAt ?? getTodayISO(),
+    };
+  }
+
+  if (
+    !restoredStore ||
+    !Array.isArray(restoredStore.vehicles) ||
+    restoredStore.vehicles.length === 0
+  ) {
+    throw new Error("Berkas cadangan tidak berisi data motor RawatMotor.");
+  }
+
+  saveStore(restoredStore);
+
+  if (restoredTheme === "dark" || restoredTheme === "light") {
+    try {
+      window.localStorage.setItem(THEME_KEY, restoredTheme);
+      if (restoredTheme === "dark") {
+        document.documentElement.classList.add("dark");
+      } else {
+        document.documentElement.classList.remove("dark");
+      }
+    } catch {
+      // Ignore theme storage error
+    }
+  }
+
+  let photoCount = 0;
+  if (photosMap) {
+    photoCount = await importPhotosFromDataUrls(photosMap);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("rawatmotor-storage-updated"));
+  }
+
+  return {
+    vehicleCount: restoredStore.vehicles.length,
+    photoCount,
+  };
 }

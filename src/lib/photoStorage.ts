@@ -83,3 +83,80 @@ export async function deleteBikePhoto(vehicleId: string): Promise<void> {
     // Ignore cleanly
   }
 }
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function exportAllPhotosAsDataUrls(
+  vehicleIds: string[]
+): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  if (vehicleIds.length === 0) return result;
+
+  try {
+    const db = await openPhotoDB();
+    await Promise.all(
+      vehicleIds.map(
+        (id) =>
+          new Promise<void>((resolve) => {
+            try {
+              const tx = db.transaction(STORE_NAME, "readonly");
+              const store = tx.objectStore(STORE_NAME);
+              const req = store.get(id);
+              req.onsuccess = async () => {
+                const val = req.result;
+                if (typeof val === "string" && val.startsWith("data:image/")) {
+                  result[id] = val;
+                } else if (val instanceof Blob) {
+                  try {
+                    const dataUrl = await blobToDataUrl(val);
+                    if (dataUrl.startsWith("data:image/")) {
+                      result[id] = dataUrl;
+                    }
+                  } catch {
+                    // Skip unreadable blob
+                  }
+                }
+                resolve();
+              };
+              req.onerror = () => resolve();
+            } catch {
+              resolve();
+            }
+          })
+      )
+    );
+    db.close();
+  } catch {
+    // IndexedDB unavailable; return empty map
+  }
+  return result;
+}
+
+export async function importPhotosFromDataUrls(
+  photos: Record<string, string>
+): Promise<number> {
+  let restored = 0;
+  const entries = Object.entries(photos);
+  for (const [vehicleId, dataUrl] of entries) {
+    if (
+      typeof dataUrl === "string" &&
+      dataUrl.startsWith("data:image/") &&
+      vehicleId.trim().length > 0
+    ) {
+      try {
+        await saveBikePhoto(vehicleId, dataUrl);
+        restored++;
+      } catch {
+        // Continue restoring remaining photos
+      }
+    }
+  }
+  return restored;
+}
