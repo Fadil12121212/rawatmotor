@@ -11,6 +11,11 @@ import {
 } from "lucide-react";
 import { THEME_KEY, loadStore, saveStore } from "@/lib/storage";
 import {
+  deleteBikePhoto,
+  loadBikePhoto,
+  saveBikePhoto,
+} from "@/lib/photoStorage";
+import {
   calculateDynamicDailyKm,
   calculateFuelSegments,
   calculateHealthScore,
@@ -21,6 +26,7 @@ import {
   FuelLog,
   MaintenanceComponent,
   PaintColorId,
+  PinPosition,
   RawatMotorStore,
   ServiceLog,
   TripLog,
@@ -34,6 +40,7 @@ import { VehicleModal } from "@/components/VehicleModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
 import { WorkshopHandoffModal } from "@/components/WorkshopHandoffModal";
 import { IntervalGuideModal } from "@/components/IntervalGuideModal";
+import { PhotoUploadModal } from "@/components/PhotoUploadModal";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
 type MainTab = "garasi" | "anatomi" | "struk";
@@ -55,6 +62,10 @@ export function RawatMotorApp() {
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [workshopHandoffOpen, setWorkshopHandoffOpen] = useState(false);
   const [intervalGuideOpen, setIntervalGuideOpen] = useState(false);
+  const [photoModalOpen, setPhotoModalOpen] = useState(false);
+  const [bikePhotos, setBikePhotos] = useState<Record<string, string | null>>(
+    {}
+  );
   const [preselectedComponentId, setPreselectedComponentId] = useState<
     string | null
   >(null);
@@ -101,6 +112,23 @@ export function RawatMotorApp() {
     );
   }, [store]);
 
+  useEffect(() => {
+    if (!activeVehicle) return;
+    let cancelled = false;
+    loadBikePhoto(activeVehicle.id).then((url) => {
+      if (!cancelled) {
+        setBikePhotos((prev) => ({ ...prev, [activeVehicle.id]: url }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeVehicle]);
+
+  const activePhotoUrl = activeVehicle
+    ? bikePhotos[activeVehicle.id] ?? null
+    : null;
+
   const { dailyKm } = useMemo(() => {
     if (!activeVehicle) return { dailyKm: 35, isDynamic: false };
     return calculateDynamicDailyKm(activeVehicle);
@@ -138,6 +166,34 @@ export function RawatMotorApp() {
 
   const handleSelectPaint = (paintId: PaintColorId) => {
     updateActiveVehicle((v) => ({ ...v, paintColor: paintId }));
+  };
+
+  const handleSavePinPosition = (areaId: string, pos: PinPosition) => {
+    updateActiveVehicle((v) => ({
+      ...v,
+      pinPositions: {
+        ...(v.pinPositions ?? {}),
+        [areaId]: pos,
+      },
+    }));
+  };
+
+  const handleSavePhoto = async (
+    dataUrl: string,
+    detectedPaint?: PaintColorId
+  ) => {
+    if (!activeVehicle) return;
+    await saveBikePhoto(activeVehicle.id, dataUrl);
+    setBikePhotos((prev) => ({ ...prev, [activeVehicle.id]: dataUrl }));
+    if (detectedPaint) {
+      handleSelectPaint(detectedPaint);
+    }
+  };
+
+  const handleDeletePhoto = async () => {
+    if (!activeVehicle) return;
+    await deleteBikePhoto(activeVehicle.id);
+    setBikePhotos((prev) => ({ ...prev, [activeVehicle.id]: null }));
   };
 
   const handleSaveVehicle = (saved: Vehicle) => {
@@ -492,6 +548,8 @@ export function RawatMotorApp() {
                 activeVehicle={activeVehicle}
                 evaluations={evaluations}
                 healthScore={healthScore}
+                photoDataUrl={activePhotoUrl}
+                onOpenPhotoModal={() => setPhotoModalOpen(true)}
                 onSelectPaint={handleSelectPaint}
                 onUpdateOdometer={handleUpdateOdometer}
                 onQuickService={openQuickService}
@@ -503,7 +561,11 @@ export function RawatMotorApp() {
 
             {activeTab === "anatomi" && (
               <AnatomyExplorer
+                vehicle={activeVehicle}
                 evaluations={evaluations}
+                photoDataUrl={activePhotoUrl}
+                onOpenPhotoModal={() => setPhotoModalOpen(true)}
+                onSavePinPosition={handleSavePinPosition}
                 onQuickService={openQuickService}
               />
             )}
@@ -513,6 +575,7 @@ export function RawatMotorApp() {
                 key={`trip-${activeVehicle.id}`}
                 vehicle={activeVehicle}
                 evaluations={evaluations}
+                bikePhotoDataUrl={activePhotoUrl}
                 averageKmPerLiter={fuelMetrics.averageKmPerLiter}
                 averageCostPerKm={fuelMetrics.averageCostPerKm}
                 onAddTrip={handleAddTrip}
@@ -567,6 +630,17 @@ export function RawatMotorApp() {
         open={intervalGuideOpen}
         onClose={() => setIntervalGuideOpen(false)}
       />
+
+      {photoModalOpen && activeVehicle && (
+        <PhotoUploadModal
+          key={`photo-${activeVehicle.id}`}
+          open={photoModalOpen}
+          onClose={() => setPhotoModalOpen(false)}
+          existingPhoto={activePhotoUrl}
+          onSavePhoto={handleSavePhoto}
+          onDeletePhoto={handleDeletePhoto}
+        />
+      )}
     </div>
   );
 }

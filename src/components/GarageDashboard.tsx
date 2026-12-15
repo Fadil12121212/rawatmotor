@@ -35,11 +35,14 @@ import {
   Vehicle,
 } from "@/types/rawatmotor";
 import { getStatusBarColor } from "@/components/StatusBadge";
+import { BikeStage } from "@/components/BikeStage";
 
 interface GarageDashboardProps {
   activeVehicle: Vehicle;
   evaluations: ComponentEvaluation[];
   healthScore: number;
+  photoDataUrl: string | null;
+  onOpenPhotoModal: () => void;
   onSelectPaint: (paint: PaintColorId) => void;
   onUpdateOdometer: (newOdometer: number, note?: string) => void;
   onQuickService: (componentId: string) => void;
@@ -140,6 +143,8 @@ export function GarageDashboard({
   activeVehicle,
   evaluations,
   healthScore,
+  photoDataUrl,
+  onOpenPhotoModal,
   onSelectPaint,
   onUpdateOdometer,
   onQuickService,
@@ -325,11 +330,13 @@ export function GarageDashboard({
             </div>
 
             <div className="relative mx-auto my-2 flex w-full max-w-md items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/motor-utama.png"
-                alt={activeVehicle.name}
-                className="max-h-[280px] w-full object-contain mix-blend-multiply dark:mix-blend-normal dark:rounded-xl"
+              <BikeStage
+                vehicleName={activeVehicle.name}
+                vehicleClass={activeVehicle.vehicleClass}
+                paintColor={activeVehicle.paintColor}
+                photoDataUrl={photoDataUrl}
+                onOpenPhotoModal={onOpenPhotoModal}
+                className="max-h-[280px] w-full"
               />
               {heroHotspots.map((spot) => (
                 <button

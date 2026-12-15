@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
+import { BIKE_MODELS, BikeModelSpec } from "@/lib/bikeModels";
 import {
   VEHICLE_CLASSES,
   createSmartPresetComponents,
 } from "@/lib/presets";
 import { createUniqueId, getTodayISO } from "@/lib/calculations";
-import { Vehicle, VehicleClass } from "@/types/rawatmotor";
+import {
+  BikeSpecs,
+  PaintColorId,
+  Vehicle,
+  VehicleClass,
+} from "@/types/rawatmotor";
 
 interface VehicleModalProps {
   open: boolean;
@@ -24,6 +30,17 @@ export function VehicleModal({
 }: VehicleModalProps) {
   const isEditing = Boolean(initialVehicle);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+
+  const [modelSearch, setModelSearch] = useState("");
+  const [selectedModelId, setSelectedModelId] = useState<string>(
+    initialVehicle?.modelId ?? "other"
+  );
+  const [selectedSpecs, setSelectedSpecs] = useState<BikeSpecs | undefined>(
+    initialVehicle?.specs
+  );
+  const [selectedPaint, setSelectedPaint] = useState<PaintColorId | undefined>(
+    initialVehicle?.paintColor
+  );
 
   const [vehicleClass, setVehicleClass] = useState<VehicleClass>(
     initialVehicle?.vehicleClass ?? "matic-liquid"
@@ -45,6 +62,16 @@ export function VehicleModal({
   const [justChangedOil, setJustChangedOil] = useState(false);
   const [error, setError] = useState("");
 
+  const filteredModels = useMemo(() => {
+    const q = modelSearch.trim().toLowerCase();
+    if (!q) return BIKE_MODELS;
+    return BIKE_MODELS.filter(
+      (m) =>
+        m.brand.toLowerCase().includes(q) ||
+        m.modelName.toLowerCase().includes(q)
+    );
+  }, [modelSearch]);
+
   if (!open) return null;
 
   const defaultNameForClass = (cls: VehicleClass) => {
@@ -58,6 +85,19 @@ export function VehicleModal({
       case "sport-liquid":
         return "Motor Sport Harian";
     }
+  };
+
+  const handleSelectModel = (model: BikeModelSpec | null) => {
+    if (!model) {
+      setSelectedModelId("other");
+      setSelectedSpecs(undefined);
+      return;
+    }
+    setSelectedModelId(model.id);
+    setVehicleClass(model.category);
+    setSelectedSpecs(model.specs);
+    setSelectedPaint(model.defaultPaintId);
+    setName(`${model.brand} ${model.modelName}`);
   };
 
   const handleEditSubmit = (e: React.FormEvent) => {
@@ -102,6 +142,9 @@ export function VehicleModal({
       name: finalName,
       plateNumber: plateNumber.trim().toUpperCase() || "MOTOR SAYA",
       vehicleClass,
+      modelId: selectedModelId === "other" ? undefined : selectedModelId,
+      specs: selectedSpecs,
+      paintColor: selectedPaint,
       year: new Date().getFullYear(),
       currentOdometer: parsedOdo,
       dailyKmFallback: 35,
@@ -133,7 +176,7 @@ export function VehicleModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg rounded-xl border border-border-studio bg-bg-card shadow-lg">
+      <div className="w-full max-w-lg rounded-2xl border border-border-studio bg-bg-card shadow-lg">
         <div className="flex items-center justify-between border-b border-border-studio px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-text-primary">
@@ -144,7 +187,7 @@ export function VehicleModal({
             <p className="text-xs text-text-muted">
               {isEditing
                 ? "Perbarui identitas dan estimasi jarak harian."
-                : `Langkah ${step} dari 3 · Estimasi komponen dihitung otomatis`}
+                : `Langkah ${step} dari 3 · Pilih model atau tipe motor`}
             </p>
           </div>
           <button
@@ -262,11 +305,65 @@ export function VehicleModal({
 
             {step === 1 && (
               <div className="space-y-3">
+                {/* Search Popular Indonesian Models */}
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-text-primary">
-                    1. Pilih Klasifikasi Motor Anda
+                    1. Pilih Model Motor Indonesia (atau Model Lainnya)
                   </label>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+                    <input
+                      type="text"
+                      value={modelSearch}
+                      onChange={(e) => setModelSearch(e.target.value)}
+                      placeholder="Cari model (misal: Vario 160, NMAX, BeAT, CBR150R)..."
+                      className="w-full rounded-lg border border-border-studio bg-bg-main py-2 pl-8 pr-3 text-xs text-text-primary outline-none focus:border-accent"
+                    />
+                  </div>
+                </div>
+
+                <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-border-studio bg-bg-main p-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectModel(null)}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs ${
+                      selectedModelId === "other"
+                        ? "bg-accent/10 font-semibold text-accent"
+                        : "text-text-secondary hover:bg-bg-secondary"
+                    }`}
+                  >
+                    <span>Model Lainnya (Pilih Klasifikasi Manual)</span>
+                  </button>
+                  {filteredModels.map((m) => {
+                    const active = selectedModelId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => handleSelectModel(m)}
+                        className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs ${
+                          active
+                            ? "bg-accent text-white font-semibold"
+                            : "text-text-primary hover:bg-bg-secondary"
+                        }`}
+                      >
+                        <span>
+                          {m.brand} {m.modelName}
+                        </span>
+                        <span
+                          className={`num-mono text-[10px] ${
+                            active ? "text-white/85" : "text-text-muted"
+                          }`}
+                        >
+                          Oli {m.specs.engineOilVolume}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selectedModelId === "other" && (
+                  <div className="grid grid-cols-2 gap-2">
                     {VEHICLE_CLASSES.map((cls) => {
                       const active = vehicleClass === cls.id;
                       return (
@@ -274,23 +371,20 @@ export function VehicleModal({
                           key={cls.id}
                           type="button"
                           onClick={() => setVehicleClass(cls.id)}
-                          className={`rounded-lg border p-2.5 text-left transition-colors ${
+                          className={`rounded-lg border p-2 text-left transition-colors ${
                             active
                               ? "border-accent bg-accent/10"
                               : "border-border-studio bg-bg-main hover:bg-bg-secondary"
                           }`}
                         >
-                          <div className="text-xs font-semibold text-text-primary">
+                          <div className="text-[11px] font-semibold text-text-primary">
                             {cls.label}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-text-muted">
-                            {cls.examples}
                           </div>
                         </button>
                       );
                     })}
                   </div>
-                </div>
+                )}
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
@@ -312,9 +406,6 @@ export function VehicleModal({
                 <label className="block text-xs font-semibold text-text-primary">
                   2. Berapa Odometer Saat Ini?
                 </label>
-                <p className="text-xs text-text-muted">
-                  Lihat angka kilometer pada panel speedometer motor Anda.
-                </p>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
@@ -337,10 +428,6 @@ export function VehicleModal({
                 <label className="block text-xs font-semibold text-text-primary">
                   3. Odometer Terakhir Ganti Oli Mesin
                 </label>
-                <p className="text-xs text-text-muted">
-                  Kami akan menghitung otomatis estimasi jadwal komponen
-                  lainnya dari angka ini.
-                </p>
 
                 <button
                   type="button"

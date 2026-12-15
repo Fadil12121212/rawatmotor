@@ -1,17 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Wrench } from "lucide-react";
-import { formatNumber } from "@/lib/calculations";
-import { ComponentEvaluation, ComponentStatus } from "@/types/rawatmotor";
+import { useMemo, useRef, useState } from "react";
+import { BookOpen, Lock, Move, Wrench } from "lucide-react";
+import {
+  formatDateID,
+  formatNumber,
+  formatRupiah,
+} from "@/lib/calculations";
+import { getComponentKnowledge } from "@/lib/componentKnowledge";
+import {
+  ComponentEvaluation,
+  ComponentStatus,
+  PinPosition,
+  Vehicle,
+} from "@/types/rawatmotor";
 import { StatusBadge, getStatusBarColor } from "@/components/StatusBadge";
+import { BikeStage } from "@/components/BikeStage";
 
 type AreaId = "semua" | "mesin" | "radiator" | "aki" | "rem" | "cvt";
 
 interface AreaDef {
   id: AreaId;
   label: string;
-  posClass: string;
+  defaultPos: PinPosition;
   matches: (name: string, category: string) => boolean;
 }
 
@@ -19,39 +30,39 @@ const AREAS: AreaDef[] = [
   {
     id: "semua",
     label: "Semua",
-    posClass: "",
+    defaultPos: { x: 50, y: 50 },
     matches: () => true,
   },
   {
     id: "mesin",
     label: "Mesin",
-    posClass: "top-[56%] left-[44%]",
+    defaultPos: { x: 46, y: 58 },
     matches: (name, cat) =>
       cat === "Mesin & Pelumas" && !name.toLowerCase().includes("filter udara"),
   },
   {
     id: "radiator",
     label: "Radiator",
-    posClass: "top-[50%] left-[56%]",
+    defaultPos: { x: 56, y: 52 },
     matches: (name, cat) =>
       cat === "Pendingin & Mesin" || name.toLowerCase().includes("filter udara"),
   },
   {
     id: "aki",
     label: "Aki & Kelistrikan",
-    posClass: "top-[38%] left-[64%]",
+    defaultPos: { x: 64, y: 36 },
     matches: (_name, cat) => cat === "Kelistrikan",
   },
   {
     id: "rem",
     label: "Rem & Ban",
-    posClass: "top-[68%] left-[72%]",
+    defaultPos: { x: 70, y: 72 },
     matches: (_name, cat) => cat === "Pengereman & Ban",
   },
   {
     id: "cvt",
     label: "CVT / Rantai",
-    posClass: "top-[66%] left-[32%]",
+    defaultPos: { x: 30, y: 68 },
     matches: (_name, cat) => cat === "CVT & Penggerak",
   },
 ];
@@ -74,15 +85,29 @@ function worstStatus(items: ComponentEvaluation[]): ComponentStatus {
 }
 
 interface AnatomyExplorerProps {
+  vehicle: Vehicle;
   evaluations: ComponentEvaluation[];
+  photoDataUrl: string | null;
+  onOpenPhotoModal: () => void;
+  onSavePinPosition: (areaId: string, pos: PinPosition) => void;
   onQuickService: (componentId: string) => void;
 }
 
 export function AnatomyExplorer({
+  vehicle,
   evaluations,
+  photoDataUrl,
+  onOpenPhotoModal,
+  onSavePinPosition,
   onQuickService,
 }: AnatomyExplorerProps) {
   const [selectedArea, setSelectedArea] = useState<AreaId>("semua");
+  const [focusedComponentId, setFocusedComponentId] = useState<string | null>(
+    null
+  );
+  const [editPinsMode, setEditPinsMode] = useState(false);
+  const [draggingArea, setDraggingArea] = useState<AreaId | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const areaStats = useMemo(() => {
     const map = new Map<
@@ -99,48 +124,106 @@ export function AnatomyExplorer({
   }, [evaluations]);
 
   const activeItems = areaStats.get(selectedArea)?.items ?? [];
-  const activeMeta =
-    AREAS.find((a) => a.id === selectedArea) ?? AREAS[0];
+  const activeMeta = AREAS.find((a) => a.id === selectedArea) ?? AREAS[0];
+  const focusedEval =
+    activeItems.find((e) => e.component.id === focusedComponentId) ??
+    activeItems[0] ??
+    null;
+
+  const knowledge = focusedEval
+    ? getComponentKnowledge(focusedEval.component.name)
+    : null;
+
+  const getPinPos = (area: AreaDef): PinPosition => {
+    return vehicle.pinPositions?.[area.id] ?? area.defaultPos;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!editPinsMode || !draggingArea || !stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const x = Math.min(
+      94,
+      Math.max(6, Math.round(((e.clientX - rect.left) / rect.width) * 100))
+    );
+    const y = Math.min(
+      94,
+      Math.max(6, Math.round(((e.clientY - rect.top) / rect.height) * 100))
+    );
+    onSavePinPosition(draggingArea, { x, y });
+  };
 
   return (
-    <div className="space-y-5">
-      {/* 6 Area Filter Pills */}
-      <div className="flex flex-wrap gap-2">
-        {AREAS.map((area) => {
-          const active = selectedArea === area.id;
-          const stat = areaStats.get(area.id);
-          return (
-            <button
-              key={area.id}
-              type="button"
-              onClick={() => setSelectedArea(area.id)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                active
-                  ? "border-accent bg-accent text-white"
-                  : "border-border-studio bg-bg-card text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {area.id !== "semua" && (
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{
-                    backgroundColor: active
-                      ? "#FFFFFF"
-                      : statusColor(stat?.status ?? "Aman"),
-                  }}
-                />
-              )}
-              <span>{area.label}</span>
-            </button>
-          );
-        })}
+    <div className="space-y-4">
+      {/* Top Area Pills + Pin Lock Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {AREAS.map((area) => {
+            const active = selectedArea === area.id;
+            const stat = areaStats.get(area.id);
+            return (
+              <button
+                key={area.id}
+                type="button"
+                onClick={() => {
+                  setSelectedArea(area.id);
+                  setFocusedComponentId(null);
+                }}
+                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-accent bg-accent text-white"
+                    : "border-border-studio bg-bg-card text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {area.id !== "semua" && (
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: active
+                        ? "#FFFFFF"
+                        : statusColor(stat?.status ?? "Aman"),
+                    }}
+                  />
+                )}
+                <span>{area.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditPinsMode((prev) => !prev);
+            setDraggingArea(null);
+          }}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            editPinsMode
+              ? "border-accent bg-accent text-white"
+              : "border-border-studio bg-bg-card text-text-secondary hover:text-text-primary"
+          }`}
+        >
+          {editPinsMode ? (
+            <>
+              <Lock className="h-3.5 w-3.5" />
+              <span>Kunci Pin</span>
+            </>
+          ) : (
+            <>
+              <Move className="h-3.5 w-3.5" />
+              <span>Geser Pin</span>
+            </>
+          )}
+        </button>
       </div>
 
-      {/* 2-Column Split Layout: Left X-Ray Stage (7) + Right Component List (5) */}
+      {/* 2-Column Split Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Technical Grid Stage with X-Ray Image + Percentage Pins */}
+        {/* Left: Technical Stage with BikeStage + Draggable Pins */}
         <div
-          className="relative flex min-h-[340px] items-center justify-center overflow-hidden rounded-2xl border border-border-studio bg-[#ECEAE3] p-6 dark:bg-[#262522] lg:col-span-7"
+          ref={stageRef}
+          onPointerMove={handlePointerMove}
+          onPointerUp={() => setDraggingArea(null)}
+          className="relative flex min-h-[340px] select-none items-center justify-center overflow-hidden rounded-2xl border border-border-studio bg-[#ECEAE3] p-6 dark:bg-[#262522] lg:col-span-7"
           style={{
             backgroundImage:
               "linear-gradient(to right, rgba(24,24,27,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(24,24,27,0.06) 1px, transparent 1px)",
@@ -148,17 +231,21 @@ export function AnatomyExplorer({
           }}
         >
           <div className="relative mx-auto flex w-full max-w-lg items-center justify-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/motor-xray.png"
-              alt="Anatomi X-Ray Motor"
-              className="max-h-[340px] w-full object-contain mix-blend-multiply dark:mix-blend-normal dark:rounded-xl"
+            <BikeStage
+              vehicleName={vehicle.name}
+              vehicleClass={vehicle.vehicleClass}
+              paintColor={vehicle.paintColor}
+              photoDataUrl={photoDataUrl}
+              xray={selectedArea !== "semua"}
+              onOpenPhotoModal={onOpenPhotoModal}
+              className="max-h-[320px] w-full"
             />
 
             {AREAS.filter((a) => a.id !== "semua").map((area) => {
               const stat = areaStats.get(area.id);
               if (!stat || stat.items.length === 0) return null;
               const color = statusColor(stat.status);
+              const pos = getPinPos(area);
               const isSelected = selectedArea === area.id;
               const dimmed = selectedArea !== "semua" && !isSelected;
 
@@ -166,16 +253,30 @@ export function AnatomyExplorer({
                 <button
                   key={area.id}
                   type="button"
-                  onClick={() => setSelectedArea(area.id)}
+                  onPointerDown={() => {
+                    if (editPinsMode) setDraggingArea(area.id);
+                  }}
+                  onClick={() => {
+                    if (!editPinsMode) {
+                      setSelectedArea(area.id);
+                      setFocusedComponentId(null);
+                    }
+                  }}
                   title={area.label}
-                  aria-label={`Pilih area ${area.label}`}
-                  className={`absolute ${area.posClass} -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow-sm transition-all ${
-                    isSelected ? "scale-125" : "hover:scale-110"
-                  } ${dimmed ? "opacity-40" : "opacity-100"}`}
-                  style={{ backgroundColor: color }}
+                  aria-label={`Pin ${area.label}`}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow-sm transition-transform ${
+                    editPinsMode ? "cursor-grab active:cursor-grabbing" : ""
+                  } ${isSelected ? "scale-125" : "hover:scale-110"} ${
+                    dimmed ? "opacity-40" : "opacity-100"
+                  }`}
+                  style={{
+                    left: `${pos.x}%`,
+                    top: `${pos.y}%`,
+                    backgroundColor: color,
+                  }}
                 >
                   <span
-                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-45"
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-40"
                     style={{ backgroundColor: color }}
                   />
                 </button>
@@ -184,9 +285,9 @@ export function AnatomyExplorer({
           </div>
         </div>
 
-        {/* Right: Selected Zone Component Cards */}
-        <div className="flex flex-col rounded-2xl border border-border-studio bg-bg-card p-5 lg:col-span-5">
-          <div className="mb-3 flex items-center justify-between border-b border-border-studio pb-3">
+        {/* Right: Component List + "Pelajari Komponen" Education Card */}
+        <div className="flex flex-col gap-4 rounded-2xl border border-border-studio bg-bg-card p-5 lg:col-span-5">
+          <div className="flex items-center justify-between border-b border-border-studio pb-2.5">
             <h2 className="text-sm font-bold text-text-primary">
               {activeMeta.label}
             </h2>
@@ -195,59 +296,114 @@ export function AnatomyExplorer({
             </span>
           </div>
 
-          <div className="max-h-[360px] flex-1 space-y-2.5 overflow-y-auto pr-1">
-            {activeItems.length === 0 ? (
-              <p className="py-8 text-center text-xs text-text-muted">
-                Tidak ada komponen pada zona ini.
-              </p>
-            ) : (
-              activeItems.map((ev) => (
-                <div
+          {/* Component Selector Pills inside Zone */}
+          <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
+            {activeItems.map((ev) => {
+              const isFocused = focusedEval?.component.id === ev.component.id;
+              return (
+                <button
                   key={ev.component.id}
-                  className="rounded-xl border border-border-studio bg-bg-main p-3.5"
+                  type="button"
+                  onClick={() => setFocusedComponentId(ev.component.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    isFocused
+                      ? "border-accent bg-accent/10 text-accent"
+                      : "border-border-studio bg-bg-main text-text-secondary hover:text-text-primary"
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-text-primary">
-                      {ev.component.name}
-                    </span>
-                    <StatusBadge status={ev.status} />
-                  </div>
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: statusColor(ev.status) }}
+                  />
+                  <span>{ev.component.name}</span>
+                </button>
+              );
+            })}
+          </div>
 
-                  <div className="num-mono mt-2 flex items-center justify-between text-[11px] text-text-secondary">
-                    <span>
-                      {ev.kmRemaining <= 0
-                        ? `Terlewat ${formatNumber(
-                            Math.abs(ev.kmRemaining)
-                          )} km`
-                        : `${formatNumber(ev.kmRemaining)} km sisa`}
-                    </span>
-                    <span className="font-bold text-text-primary">
-                      {ev.remainingPct}%
-                    </span>
+          {/* Focused Component Status & Pelajari Komponen Card */}
+          {focusedEval && knowledge && (
+            <div className="space-y-3 rounded-xl border border-border-studio bg-bg-main p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="text-sm font-bold text-text-primary">
+                    {focusedEval.component.name}
                   </div>
-
-                  <div className="mt-2 flex items-center gap-2.5">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-bg-secondary">
-                      <div
-                        className={`h-full rounded-full ${getStatusBarColor(
-                          ev.status
-                        )}`}
-                        style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onQuickService(ev.component.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-accent px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent-hover"
-                    >
-                      <Wrench className="h-3 w-3" />
-                      Catat Ganti
-                    </button>
+                  <div className="num-mono mt-0.5 text-xs text-text-secondary">
+                    {focusedEval.kmRemaining <= 0
+                      ? `Terlewat ${formatNumber(
+                          Math.abs(focusedEval.kmRemaining)
+                        )} km`
+                      : `Sisa ${formatNumber(focusedEval.kmRemaining)} km`}{" "}
+                    · Est. {formatDateID(focusedEval.nextServiceDate)}
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+                <StatusBadge status={focusedEval.status} />
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-bg-secondary">
+                  <div
+                    className={`h-full rounded-full ${getStatusBarColor(
+                      focusedEval.status
+                    )}`}
+                    style={{
+                      width: `${Math.max(5, focusedEval.remainingPct)}%`,
+                    }}
+                  />
+                </div>
+                <span className="num-mono text-xs font-bold text-text-primary">
+                  {focusedEval.remainingPct}%
+                </span>
+              </div>
+
+              {/* Pelajari Komponen */}
+              <div className="space-y-2 border-t border-border-studio pt-3 text-xs">
+                <div className="flex items-center gap-1.5 font-bold text-accent">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Pelajari Komponen</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-text-primary">
+                    Fungsi:{" "}
+                  </span>
+                  <span className="text-text-secondary">
+                    {knowledge.mainFunction}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-text-primary">
+                    Cek Fisik:{" "}
+                  </span>
+                  <span className="text-text-secondary">
+                    {knowledge.physicalCheck}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-text-primary">
+                    Gejala Aus:{" "}
+                  </span>
+                  <span className="text-text-secondary">
+                    {knowledge.wearSymptoms}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-border-studio pt-3">
+                <span className="num-mono text-xs font-semibold text-text-secondary">
+                  Est. {formatRupiah(focusedEval.component.estimatedCost)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onQuickService(focusedEval.component.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                >
+                  <Wrench className="h-3.5 w-3.5" />
+                  Catat Ganti
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

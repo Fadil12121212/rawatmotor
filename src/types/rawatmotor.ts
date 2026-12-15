@@ -79,12 +79,30 @@ export interface TripLog {
   endOdometer: number;
 }
 
+export interface BikeSpecs {
+  engineOilVolume: string;
+  gearOilVolume: string;
+  coolantVolume: string;
+  frontTire: string;
+  rearTire: string;
+  tirePressure: string;
+  sparkPlug: string;
+}
+
+export interface PinPosition {
+  x: number; // percentage 0-100
+  y: number; // percentage 0-100
+}
+
 export interface Vehicle {
   id: string;
   name: string;
   plateNumber: string;
   vehicleClass: VehicleClass;
+  modelId?: string;
+  specs?: BikeSpecs;
   paintColor?: PaintColorId;
+  pinPositions?: Record<string, PinPosition>;
   year: number;
   currentOdometer: number;
   dailyKmFallback: number;

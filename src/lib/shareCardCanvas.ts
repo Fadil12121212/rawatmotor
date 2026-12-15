@@ -62,7 +62,8 @@ export function renderShareCardCanvas(
   format: ShareCardFormat,
   vehicle: Vehicle,
   trip: TripLog,
-  evaluations: ComponentEvaluation[]
+  evaluations: ComponentEvaluation[],
+  bikePhotoDataUrl?: string | null
 ): void {
   const width = 1080;
   const height =
@@ -79,7 +80,8 @@ export function renderShareCardCanvas(
   if (!ctx) return;
   ctx.scale(dpr, dpr);
 
-  ctx.clearRect(0, 0, width, height);
+  const drawContent = (photoImg: HTMLImageElement | null) => {
+    ctx.clearRect(0, 0, width, height);
 
   const paint = getPaintSwatch(vehicle.paintColor);
   const receiptNo = trip.id.slice(-6).toUpperCase().padStart(6, "4");
@@ -133,6 +135,32 @@ export function renderShareCardCanvas(
       cardX + 48,
       cardY + 232
     );
+
+    if (photoImg) {
+      const thumbSize = 156;
+      const tx = cardX + cardW - 48 - thumbSize;
+      const ty = cardY + 54;
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, thumbSize, thumbSize, 20);
+      ctx.fillStyle = "#F5F4F0";
+      ctx.fill();
+      ctx.clip();
+      const ratio = Math.min(
+        thumbSize / photoImg.width,
+        thumbSize / photoImg.height
+      );
+      const dw = photoImg.width * ratio;
+      const dh = photoImg.height * ratio;
+      ctx.drawImage(
+        photoImg,
+        tx + (thumbSize - dw) / 2,
+        ty + (thumbSize - dh) / 2,
+        dw,
+        dh
+      );
+      ctx.restore();
+    }
 
     // 3 Stat blocks
     const stats = [
@@ -351,19 +379,52 @@ export function renderShareCardCanvas(
   ctx.font = "600 22px 'JetBrains Mono', monospace";
   ctx.fillText("TERIMA KASIH SUDAH BERKENDARA", width / 2, ry + rh - 64);
   ctx.shadowBlur = 0;
+  };
+
+  if (
+    bikePhotoDataUrl &&
+    (format === "card-only" || format === "with-backdrop")
+  ) {
+    const img = new Image();
+    img.onload = () => drawContent(img);
+    img.onerror = () => drawContent(null);
+    img.src = bikePhotoDataUrl;
+  } else {
+    drawContent(null);
+  }
 }
 
 export function downloadShareCardPNG(
   format: ShareCardFormat,
   vehicle: Vehicle,
   trip: TripLog,
-  evaluations: ComponentEvaluation[]
+  evaluations: ComponentEvaluation[],
+  bikePhotoDataUrl?: string | null
 ): void {
   const canvas = document.createElement("canvas");
-  renderShareCardCanvas(canvas, format, vehicle, trip, evaluations);
-  const link = document.createElement("a");
-  const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  link.download = `rawatmotor-${format}-${safeName}-${getTodayISO()}.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
+  const triggerDownload = () => {
+    const link = document.createElement("a");
+    const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    link.download = `rawatmotor-${format}-${safeName}-${getTodayISO()}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
+
+  if (
+    bikePhotoDataUrl &&
+    (format === "card-only" || format === "with-backdrop")
+  ) {
+    renderShareCardCanvas(
+      canvas,
+      format,
+      vehicle,
+      trip,
+      evaluations,
+      bikePhotoDataUrl
+    );
+    setTimeout(triggerDownload, 120);
+  } else {
+    renderShareCardCanvas(canvas, format, vehicle, trip, evaluations);
+    triggerDownload();
+  }
 }

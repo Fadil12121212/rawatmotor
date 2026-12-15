@@ -204,6 +204,59 @@ export function WorkshopHandoffModal({
             />
           </div>
 
+          {/* Technical Specs (Oil, Tires, Pressure, Spark Plug) */}
+          {vehicle.specs && (
+            <div className="rounded-xl border border-border-studio bg-bg-main p-3.5">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                Spesifikasi Teknis Pabrikan
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-3">
+                <div>
+                  <span className="text-[11px] text-text-muted">Oli Mesin</span>
+                  <div className="num-mono font-bold text-text-primary">
+                    {vehicle.specs.engineOilVolume}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-text-muted">
+                    Oli Gardan
+                  </span>
+                  <div className="num-mono font-bold text-text-primary">
+                    {vehicle.specs.gearOilVolume}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-text-muted">Coolant</span>
+                  <div className="num-mono font-bold text-text-primary">
+                    {vehicle.specs.coolantVolume}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-text-muted">
+                    Ban Depan / Blkg
+                  </span>
+                  <div className="num-mono font-bold text-text-primary">
+                    {vehicle.specs.frontTire} / {vehicle.specs.rearTire}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-text-muted">
+                    Tekanan Angin
+                  </span>
+                  <div className="num-mono font-bold text-text-primary">
+                    {vehicle.specs.tirePressure}
+                  </div>
+                </div>
+                <div>
+                  <span className="text-[11px] text-text-muted">Busi</span>
+                  <div className="num-mono font-bold text-text-primary">
+                    {vehicle.specs.sparkPlug}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Interactive Worst-first Checklist */}
           <div>
             <div className="mb-2 flex items-center justify-between">

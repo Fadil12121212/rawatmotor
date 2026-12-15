@@ -42,6 +42,7 @@ const SHARE_FORMATS: { id: ShareCardFormat; label: string }[] = [
 interface TripShareStudioProps {
   vehicle: Vehicle;
   evaluations: ComponentEvaluation[];
+  bikePhotoDataUrl: string | null;
   averageKmPerLiter: number | null;
   averageCostPerKm: number | null;
   onAddTrip: (trip: TripLog) => void;
@@ -54,6 +55,7 @@ interface TripShareStudioProps {
 export function TripShareStudio({
   vehicle,
   evaluations,
+  bikePhotoDataUrl,
   averageKmPerLiter,
   averageCostPerKm,
   onAddTrip,
@@ -116,10 +118,11 @@ export function TripShareStudio({
         selectedFormat,
         vehicle,
         activeTrip,
-        evaluations
+        evaluations,
+        bikePhotoDataUrl
       );
     }
-  }, [selectedFormat, vehicle, activeTrip, evaluations]);
+  }, [selectedFormat, vehicle, activeTrip, evaluations, bikePhotoDataUrl]);
 
   const handleTripSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -428,7 +431,13 @@ export function TripShareStudio({
         <button
           type="button"
           onClick={() =>
-            downloadShareCardPNG(selectedFormat, vehicle, activeTrip, evaluations)
+            downloadShareCardPNG(
+              selectedFormat,
+              vehicle,
+              activeTrip,
+              evaluations,
+              bikePhotoDataUrl
+            )
           }
           className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-bold text-white hover:bg-accent-hover"
         >
