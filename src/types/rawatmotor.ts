@@ -103,6 +103,9 @@ export interface Vehicle {
   specs?: BikeSpecs;
   paintColor?: PaintColorId;
   pinPositions?: Record<string, PinPosition>;
+  stnkAnnualExpiry?: string; // YYYY-MM-DD
+  stnkFiveYearExpiry?: string; // YYYY-MM-DD
+  annualTaxEstimate?: number;
   year: number;
   currentOdometer: number;
   dailyKmFallback: number;

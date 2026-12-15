@@ -168,6 +168,40 @@ export function RawatMotorApp() {
     updateActiveVehicle((v) => ({ ...v, paintColor: paintId }));
   };
 
+  const handleRenewStnk = () => {
+    const addYearsISO = (iso: string, years: number): string => {
+      const d = new Date(`${iso}T00:00:00`);
+      if (Number.isNaN(d.getTime())) return iso;
+      d.setFullYear(d.getFullYear() + years);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+
+    const todayMs = new Date(`${getTodayISO()}T00:00:00`).getTime();
+    const MS_DAY = 1000 * 60 * 60 * 24;
+
+    updateActiveVehicle((v) => {
+      const nextAnnual = v.stnkAnnualExpiry
+        ? addYearsISO(v.stnkAnnualExpiry, 1)
+        : undefined;
+      let nextFiveYr = v.stnkFiveYearExpiry;
+      if (v.stnkFiveYearExpiry) {
+        const fiveMs = new Date(`${v.stnkFiveYearExpiry}T00:00:00`).getTime();
+        const fiveDays = Math.round((fiveMs - todayMs) / MS_DAY);
+        if (fiveDays <= 30 || v.stnkFiveYearExpiry === v.stnkAnnualExpiry) {
+          nextFiveYr = addYearsISO(v.stnkFiveYearExpiry, 5);
+        }
+      }
+      return {
+        ...v,
+        stnkAnnualExpiry: nextAnnual,
+        stnkFiveYearExpiry: nextFiveYr,
+      };
+    });
+  };
+
   const handleSavePinPosition = (areaId: string, pos: PinPosition) => {
     updateActiveVehicle((v) => ({
       ...v,
@@ -326,7 +360,7 @@ export function RawatMotorApp() {
     a.href = url;
     a.download = `rawatmotor-backup-${today}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleImportBackup = (imported: RawatMotorStore) => {
@@ -550,6 +584,12 @@ export function RawatMotorApp() {
                 healthScore={healthScore}
                 photoDataUrl={activePhotoUrl}
                 onOpenPhotoModal={() => setPhotoModalOpen(true)}
+                onOpenEditVehicle={() => {
+                  setEditingVehicle(activeVehicle);
+                  setReplaceSampleOnSave(false);
+                  setVehicleModalOpen(true);
+                }}
+                onRenewStnk={handleRenewStnk}
                 onSelectPaint={handleSelectPaint}
                 onUpdateOdometer={handleUpdateOdometer}
                 onQuickService={openQuickService}

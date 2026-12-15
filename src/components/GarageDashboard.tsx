@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import {
+  CalendarPlus,
   Check,
   Cog,
   Disc,
   Droplets,
   Plus,
+  RefreshCw,
   ShieldAlert,
   SlidersHorizontal,
   Thermometer,
@@ -26,6 +28,7 @@ import {
   getCriticalBrakeAlerts,
   getTodayISO,
 } from "@/lib/calculations";
+import { downloadStnkReminderIcs } from "@/lib/icsCalendar";
 import {
   ComponentCategory,
   ComponentEvaluation,
@@ -43,6 +46,8 @@ interface GarageDashboardProps {
   healthScore: number;
   photoDataUrl: string | null;
   onOpenPhotoModal: () => void;
+  onOpenEditVehicle: () => void;
+  onRenewStnk: () => void;
   onSelectPaint: (paint: PaintColorId) => void;
   onUpdateOdometer: (newOdometer: number, note?: string) => void;
   onQuickService: (componentId: string) => void;
@@ -145,6 +150,8 @@ export function GarageDashboard({
   healthScore,
   photoDataUrl,
   onOpenPhotoModal,
+  onOpenEditVehicle,
+  onRenewStnk,
   onSelectPaint,
   onUpdateOdometer,
   onQuickService,
@@ -178,6 +185,55 @@ export function GarageDashboard({
 
   const paint = getPaintSwatch(activeVehicle.paintColor);
   const criticalBrakes = getCriticalBrakeAlerts(evaluations);
+
+  const stnkStatus = useMemo(() => {
+    const annual = activeVehicle.stnkAnnualExpiry;
+    const fiveYr = activeVehicle.stnkFiveYearExpiry;
+    if (!annual && !fiveYr) return null;
+
+    const todayMs = new Date(`${getTodayISO()}T00:00:00`).getTime();
+    const MS_DAY = 1000 * 60 * 60 * 24;
+    const calcDays = (iso?: string) => {
+      if (!iso) return null;
+      const ms = new Date(`${iso}T00:00:00`).getTime();
+      if (Number.isNaN(ms)) return null;
+      return Math.round((ms - todayMs) / MS_DAY);
+    };
+
+    const annualDays = calcDays(annual);
+    const fiveYrDays = calcDays(fiveYr);
+
+    const candidates: { type: "annual" | "fiveYr"; days: number }[] = [];
+    if (annualDays !== null) candidates.push({ type: "annual", days: annualDays });
+    if (fiveYrDays !== null) candidates.push({ type: "fiveYr", days: fiveYrDays });
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => a.days - b.days);
+    const nearest = candidates[0];
+
+    let badgeLabel = `STNK · ${nearest.days} hr`;
+    let badgeClass =
+      "border-[#059669]/30 bg-[#059669]/10 text-[#059669] dark:text-[#34D399]";
+
+    if (nearest.days <= 0) {
+      badgeLabel = "Pajak Terlewat";
+      badgeClass =
+        "border-[#E11D48]/30 bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185]";
+    } else if (nearest.days <= 30) {
+      badgeLabel = `Pajak ${nearest.days} hr lagi`;
+      badgeClass =
+        "border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309] dark:text-[#FBBF24]";
+    } else if (fiveYrDays !== null && fiveYrDays <= 60) {
+      badgeLabel = "Kaleng 5 Thn";
+    }
+
+    return {
+      nearestDays: nearest.days,
+      badgeLabel,
+      badgeClass,
+      showRenew: nearest.days <= 30,
+    };
+  }, [activeVehicle.stnkAnnualExpiry, activeVehicle.stnkFiveYearExpiry]);
 
   const sortedEval = useMemo(() => {
     const base = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
@@ -476,6 +532,47 @@ export function GarageDashboard({
                     />
                   );
                 })}
+              </div>
+
+              {/* Compact STNK Tax Row */}
+              <div className="mt-1 flex w-full flex-wrap items-center justify-center gap-1.5 border-t border-border-studio pt-2.5">
+                {!stnkStatus ? (
+                  <button
+                    type="button"
+                    onClick={onOpenEditVehicle}
+                    className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-main px-3 py-1 text-[11px] font-semibold text-text-secondary transition-colors hover:border-accent hover:text-accent"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Atur Pajak STNK
+                  </button>
+                ) : (
+                  <>
+                    <span
+                      className={`num-mono inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${stnkStatus.badgeClass}`}
+                    >
+                      {stnkStatus.badgeLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => downloadStnkReminderIcs(activeVehicle)}
+                      className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-main px-2.5 py-0.5 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent"
+                      title="Unduh pengingat kalender (.ics)"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-accent" />
+                      <span>Kalender (.ics)</span>
+                    </button>
+                    {stnkStatus.showRenew && (
+                      <button
+                        type="button"
+                        onClick={onRenewStnk}
+                        className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-accent-hover"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>Perpanjang +1 Thn</span>
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>
