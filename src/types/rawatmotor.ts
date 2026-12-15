@@ -4,6 +4,14 @@ export type VehicleClass =
   | "bebek"
   | "sport-liquid";
 
+export type PaintColorId =
+  | "teal"
+  | "black"
+  | "white"
+  | "red"
+  | "blue"
+  | "yellow";
+
 export type ComponentCategory =
   | "Mesin & Pelumas"
   | "CVT & Penggerak"
@@ -76,6 +84,7 @@ export interface Vehicle {
   name: string;
   plateNumber: string;
   vehicleClass: VehicleClass;
+  paintColor?: PaintColorId;
   year: number;
   currentOdometer: number;
   dailyKmFallback: number;

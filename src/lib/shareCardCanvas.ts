@@ -1,0 +1,353 @@
+import { formatDateID, formatNumber, getTodayISO } from "@/lib/calculations";
+import { getPaintSwatch } from "@/lib/presets";
+import { ComponentEvaluation, TripLog, Vehicle } from "@/types/rawatmotor";
+
+export type ShareCardFormat =
+  | "card-only"
+  | "with-backdrop"
+  | "transparent-sticker"
+  | "route-decal"
+  | "wear-receipt"
+  | "transparent-wear-receipt";
+
+export interface TripWearLine {
+  name: string;
+  wearPct: number;
+}
+
+export function computeTripWearLines(
+  tripDistanceKm: number,
+  evaluations: ComponentEvaluation[]
+): { lines: TripWearLine[]; totalWearPct: number } {
+  const lines = evaluations.slice(0, 7).map((ev) => {
+    const raw =
+      ev.component.intervalKm > 0
+        ? (tripDistanceKm / ev.component.intervalKm) * 100
+        : 0;
+    const wearPct = Math.round(raw * 10) / 10;
+    return {
+      name: ev.component.name,
+      wearPct,
+    };
+  });
+  const totalWearPct =
+    Math.round(lines.reduce((sum, l) => sum + l.wearPct, 0) * 10) / 10;
+  return { lines, totalWearPct };
+}
+
+function drawTornEdge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  toothWidth: number,
+  toothHeight: number,
+  top: boolean
+) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  const count = Math.floor(width / toothWidth);
+  for (let i = 0; i < count; i++) {
+    const midX = x + i * toothWidth + toothWidth / 2;
+    const endX = x + (i + 1) * toothWidth;
+    const tipY = top ? y - toothHeight : y + toothHeight;
+    ctx.lineTo(midX, tipY);
+    ctx.lineTo(endX, y);
+  }
+  ctx.lineTo(x + width, y);
+}
+
+export function renderShareCardCanvas(
+  canvas: HTMLCanvasElement,
+  format: ShareCardFormat,
+  vehicle: Vehicle,
+  trip: TripLog,
+  evaluations: ComponentEvaluation[]
+): void {
+  const width = 1080;
+  const height =
+    format === "with-backdrop"
+      ? 1920
+      : format === "wear-receipt" || format === "transparent-wear-receipt"
+      ? 1380
+      : 1080;
+
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, width, height);
+
+  const paint = getPaintSwatch(vehicle.paintColor);
+  const receiptNo = trip.id.slice(-6).toUpperCase().padStart(6, "4");
+  const { lines, totalWearPct } = computeTripWearLines(
+    trip.distanceKm,
+    evaluations
+  );
+
+  // 1. WITH BACKDROP (9:16 Story)
+  if (format === "with-backdrop") {
+    ctx.fillStyle = "#141312";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = paint.hex;
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(0, 0, width, 620);
+    ctx.globalAlpha = 1;
+  }
+
+  // 2. CARD ONLY or WITH BACKDROP
+  if (format === "card-only" || format === "with-backdrop") {
+    const cardX = 90;
+    const cardY = format === "with-backdrop" ? 520 : 120;
+    const cardW = width - 180;
+    const cardH = 840;
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 36);
+    ctx.fill();
+
+    ctx.strokeStyle = "#DCD9D0";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Accent strip
+    ctx.fillStyle = paint.hex;
+    ctx.fillRect(cardX + 48, cardY + 54, 72, 12);
+
+    ctx.fillStyle = "#0F766E";
+    ctx.font = "800 26px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("RAWATMOTOR", cardX + 48, cardY + 114);
+
+    ctx.fillStyle = "#18181B";
+    ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(vehicle.name.slice(0, 26), cardX + 48, cardY + 186);
+
+    ctx.fillStyle = "#52525B";
+    ctx.font = "600 24px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `${trip.title} · ${formatDateID(trip.date)}`,
+      cardX + 48,
+      cardY + 232
+    );
+
+    // 3 Stat blocks
+    const stats = [
+      { label: "JARAK TEMPUH", val: `${formatNumber(trip.distanceKm, 1)} km` },
+      { label: "DURASI", val: `${trip.durationMinutes} mnt` },
+      { label: "KECEPATAN RATA-RATA", val: `${trip.avgSpeedKmh} km/j` },
+    ];
+    stats.forEach((s, idx) => {
+      const sy = cardY + 300 + idx * 140;
+      ctx.fillStyle = "#F5F4F0";
+      ctx.beginPath();
+      ctx.roundRect(cardX + 48, sy, cardW - 96, 114, 20);
+      ctx.fill();
+
+      ctx.fillStyle = "#71717A";
+      ctx.font = "700 18px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText(s.label, cardX + 76, sy + 42);
+
+      ctx.fillStyle = "#18181B";
+      ctx.font = "700 40px 'JetBrains Mono', monospace";
+      ctx.fillText(s.val, cardX + 76, sy + 90);
+    });
+
+    ctx.fillStyle = "#71717A";
+    ctx.font = "500 20px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `ODOMETER: ${formatNumber(trip.endOdometer)} KM · ${vehicle.plateNumber}`,
+      cardX + 48,
+      cardY + cardH - 54
+    );
+    return;
+  }
+
+  // 3. TRANSPARENT STICKER
+  if (format === "transparent-sticker") {
+    const sx = 90;
+    const sy = 260;
+    const sw = width - 180;
+    const sh = 560;
+
+    ctx.fillStyle = "rgba(24, 24, 27, 0.88)";
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, sw, sh, 36);
+    ctx.fill();
+
+    ctx.strokeStyle = paint.hex;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 26px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText("RAWATMOTOR · TRIP STICKER", sx + 48, sy + 76);
+
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = "600 24px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(
+      `${vehicle.name} · ${formatDateID(trip.date)}`,
+      sx + 48,
+      sy + 120
+    );
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 96px 'JetBrains Mono', monospace";
+    ctx.fillText(`${formatNumber(trip.distanceKm, 1)} KM`, sx + 48, sy + 270);
+
+    ctx.fillStyle = "#34D399";
+    ctx.font = "700 32px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `${trip.durationMinutes} MENIT  ·  ${trip.avgSpeedKmh} KM/J`,
+      sx + 48,
+      sy + 350
+    );
+
+    ctx.fillStyle = "#D4D4D8";
+    ctx.font = "500 24px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(`Rute: ${trip.title}`, sx + 48, sy + 460);
+    return;
+  }
+
+  // 4. ROUTE DECAL (Transparent Large Typography)
+  if (format === "route-decal") {
+    ctx.fillStyle = "#FFFFFF";
+    ctx.shadowColor = "rgba(0,0,0,0.45)";
+    ctx.shadowBlur = 12;
+
+    ctx.font = "800 132px 'JetBrains Mono', monospace";
+    ctx.fillText(`${formatNumber(trip.distanceKm, 1)} KM`, 72, 460);
+
+    ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(vehicle.name.toUpperCase(), 72, 540);
+
+    ctx.font = "600 32px 'JetBrains Mono', monospace";
+    ctx.fillText(
+      `${formatDateID(trip.date).toUpperCase()} · ${trip.avgSpeedKmh} KM/J`,
+      72,
+      600
+    );
+
+    ctx.font = "700 24px 'JetBrains Mono', monospace";
+    ctx.fillText("RAWATMOTOR · MRFDL", 72, 665);
+    ctx.shadowBlur = 0;
+    return;
+  }
+
+  // 5 & 6. WEAR RECEIPT (Paper or Transparent)
+  const isTransparent = format === "transparent-wear-receipt";
+  const rx = 120;
+  const ry = 90;
+  const rw = width - 240;
+  const rh = height - 180;
+
+  if (!isTransparent) {
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(rx, ry, rw, rh);
+
+    // Top torn edge
+    ctx.fillStyle = "#FFFFFF";
+    drawTornEdge(ctx, rx, ry, rw, 24, 14, true);
+    ctx.fill();
+
+    // Bottom torn edge
+    drawTornEdge(ctx, rx, ry + rh, rw, 24, 14, false);
+    ctx.fill();
+
+    ctx.strokeStyle = "#DCD9D0";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(rx, ry, rw, rh);
+  }
+
+  const inkPrimary = isTransparent ? "#FFFFFF" : "#18181B";
+  const inkMuted = isTransparent ? "rgba(255,255,255,0.8)" : "#52525B";
+  const dividerColor = isTransparent ? "rgba(255,255,255,0.4)" : "#A1A1AA";
+
+  if (isTransparent) {
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 10;
+  }
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = inkPrimary;
+  ctx.font = "800 42px 'JetBrains Mono', monospace";
+  ctx.fillText("RAWATMOTOR", width / 2, ry + 86);
+
+  ctx.fillStyle = inkMuted;
+  ctx.font = "600 22px 'JetBrains Mono', monospace";
+  ctx.fillText(`STRUK KEAUSAN · NO. ${receiptNo}`, width / 2, ry + 128);
+  ctx.fillText(
+    `${vehicle.name.toUpperCase()} · ${formatDateID(trip.date).toUpperCase()}`,
+    width / 2,
+    ry + 162
+  );
+  ctx.fillText(
+    `TRIP: ${formatNumber(trip.distanceKm, 1)} KM (${trip.durationMinutes} MNT)`,
+    width / 2,
+    ry + 196
+  );
+
+  // Dashed line
+  ctx.strokeStyle = dividerColor;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(rx + 48, ry + 232);
+  ctx.lineTo(rx + rw - 48, ry + 232);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Component wear rows
+  lines.forEach((line, idx) => {
+    const ly = ry + 296 + idx * 78;
+    ctx.textAlign = "left";
+    ctx.fillStyle = inkPrimary;
+    ctx.font = "600 26px 'JetBrains Mono', monospace";
+    ctx.fillText(line.name.toUpperCase().slice(0, 24), rx + 48, ly);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = isTransparent ? "#FBBF24" : "#E11D48";
+    ctx.font = "700 26px 'JetBrains Mono', monospace";
+    ctx.fillText(`-${line.wearPct.toFixed(1)}%`, rx + rw - 48, ly);
+  });
+
+  // Footer dashed line
+  const footY = ry + 296 + lines.length * 78 + 20;
+  ctx.strokeStyle = dividerColor;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.moveTo(rx + 48, footY);
+  ctx.lineTo(rx + rw - 48, footY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = inkPrimary;
+  ctx.font = "800 30px 'JetBrains Mono', monospace";
+  ctx.fillText("TOTAL KEAUSAN", rx + 48, footY + 62);
+
+  ctx.textAlign = "right";
+  ctx.fillText(`-${totalWearPct.toFixed(1)}%`, rx + rw - 48, footY + 62);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = inkMuted;
+  ctx.font = "600 22px 'JetBrains Mono', monospace";
+  ctx.fillText("TERIMA KASIH SUDAH BERKENDARA", width / 2, ry + rh - 64);
+  ctx.shadowBlur = 0;
+}
+
+export function downloadShareCardPNG(
+  format: ShareCardFormat,
+  vehicle: Vehicle,
+  trip: TripLog,
+  evaluations: ComponentEvaluation[]
+): void {
+  const canvas = document.createElement("canvas");
+  renderShareCardCanvas(canvas, format, vehicle, trip, evaluations);
+  const link = document.createElement("a");
+  const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  link.download = `rawatmotor-${format}-${safeName}-${getTodayISO()}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}

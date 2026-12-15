@@ -5,7 +5,7 @@ import "./globals.css";
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RawatMotor — Utilitas Perawatan Sepeda Motor | mrfdl",
+  title: "RawatMotor — Kenali Tiap Komponen. Tenang Tiap Perjalanan. | mrfdl",
   description:
-    "Catat odometer, pantau jadwal servis dual-trigger (km & bulan), hitung efisiensi BBM full-to-full, dan cetak kartu riwayat perawatan motor.",
+    "RawatMotor memantau setiap komponen motormu — oli, filter, rem, CVT, ban — dan mengingatkan sebelum servis jatuh tempo. Web App & PWA Offline oleh mrfdl.",
   applicationName: "RawatMotor",
   authors: [{ name: "mrfdl" }],
 };
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#F5F4F0" },
-    { media: "(prefers-color-scheme: dark)", color: "#141312" },
+    { media: "(prefers-color-scheme: dark)", color: "#111110" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -54,7 +54,7 @@ export default function RootLayout({
     <html
       lang="id"
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full scroll-smooth`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

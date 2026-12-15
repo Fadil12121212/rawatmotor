@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  ClipboardList,
-  Database,
-  Gauge,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
   Moon,
-  Pencil,
   Plus,
   Sun,
   Wrench,
 } from "lucide-react";
+import { PAINT_SWATCHES } from "@/lib/presets";
 import {
   THEME_KEY,
   createEmptyStore,
@@ -23,57 +23,31 @@ import {
   calculateHealthScore,
   calculateMonthlyExpenses,
   evaluateComponent,
-  formatDateID,
   getTodayISO,
 } from "@/lib/calculations";
 import {
   FuelLog,
   MaintenanceComponent,
+  PaintColorId,
   RawatMotorStore,
   ServiceLog,
   TripLog,
   Vehicle,
 } from "@/types/rawatmotor";
-import { OverviewView } from "@/components/OverviewView";
-import { ComponentsView } from "@/components/ComponentsView";
+import { GarageDashboard } from "@/components/GarageDashboard";
+import { AnatomyExplorer } from "@/components/AnatomyExplorer";
+import { TripShareStudio } from "@/components/TripShareStudio";
+import { EditorialSections } from "@/components/EditorialSections";
 import { HistoryAndNotesView } from "@/components/HistoryAndNotesView";
 import { VehicleModal } from "@/components/VehicleModal";
 import { ServiceRecordModal } from "@/components/ServiceRecordModal";
 import { WorkshopHandoffModal } from "@/components/WorkshopHandoffModal";
 import { InstallAppButton } from "@/components/InstallAppButton";
 
-type NavTab = "overview" | "components" | "history";
-
-const NAV_ITEMS: {
-  id: NavTab;
-  label: string;
-  shortLabel: string;
-  icon: typeof Gauge;
-}[] = [
-  {
-    id: "overview",
-    label: "Cek & Kondisi",
-    shortLabel: "Cek Kondisi",
-    icon: Gauge,
-  },
-  {
-    id: "components",
-    label: "Semua Komponen",
-    shortLabel: "Komponen",
-    icon: Wrench,
-  },
-  {
-    id: "history",
-    label: "Riwayat & Catatan",
-    shortLabel: "Riwayat",
-    icon: ClipboardList,
-  },
-];
-
 export function RawatMotorApp() {
   const [store, setStore] = useState<RawatMotorStore | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [isDark, setIsDark] = useState(false);
+  const [heroCollapsed, setHeroCollapsed] = useState(false);
 
   const [vehicleModalOpen, setVehicleModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -86,8 +60,12 @@ export function RawatMotorApp() {
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      setStore(loadStore());
+      const loaded = loadStore();
+      setStore(loaded);
       setIsDark(document.documentElement.classList.contains("dark"));
+      if (!loaded.hasSampleData && loaded.vehicles.length > 0) {
+        setHeroCollapsed(true);
+      }
     });
 
     if ("serviceWorker" in navigator) {
@@ -166,6 +144,10 @@ export function RawatMotorApp() {
     }));
   };
 
+  const handleSelectPaint = (paintId: PaintColorId) => {
+    updateActiveVehicle((v) => ({ ...v, paintColor: paintId }));
+  };
+
   const handleSaveVehicle = (saved: Vehicle) => {
     updateStore((prev) => {
       if (replaceSampleOnSave && prev.hasSampleData) {
@@ -188,7 +170,7 @@ export function RawatMotorApp() {
       };
     });
     setReplaceSampleOnSave(false);
-    setActiveTab("overview");
+    setHeroCollapsed(true);
   };
 
   const handleUpdateOdometer = (newOdometer: number, note?: string) => {
@@ -327,7 +309,7 @@ export function RawatMotorApp() {
     const empty = createEmptyStore();
     setStore(empty);
     saveStore(empty);
-    setActiveTab("overview");
+    setHeroCollapsed(false);
   };
 
   const openQuickService = (componentId: string) => {
@@ -351,357 +333,303 @@ export function RawatMotorApp() {
   }
 
   return (
-    <div className="min-h-screen bg-bg-main text-text-primary lg:flex">
-      {/* Desktop Fixed Sidebar (248px) */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-[248px] lg:flex-col lg:border-r lg:border-border-studio lg:bg-bg-card">
-        {/* Brand Identity */}
-        <div className="flex items-center justify-between border-b border-border-studio px-4 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-xs font-bold tracking-tight text-white">
+    <div className="min-h-screen bg-bg-main text-text-primary">
+      {/* Unified Top Navbar (56px) */}
+      <header className="sticky top-0 z-40 h-14 border-b border-border-studio bg-bg-card/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Logo */}
+          <a href="#" className="flex shrink-0 items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-xs font-extrabold tracking-tight text-white">
               RM
             </div>
-            <div>
-              <div className="text-sm font-bold leading-tight text-text-primary">
-                RawatMotor
-              </div>
-              <div className="text-[11px] text-text-muted">v1.0 · mrfdl</div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-            aria-label="Ubah tema terang atau gelap"
-            title={isDark ? "Mode Terang" : "Mode Gelap"}
-          >
-            {isDark ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-
-        {/* Vehicle Switcher */}
-        <div className="border-b border-border-studio p-3">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Motor Aktif
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingVehicle(null);
-                setReplaceSampleOnSave(false);
-                setVehicleModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
-            >
-              <Plus className="h-3 w-3" />
-              Tambah
-            </button>
-          </div>
-
-          {store.vehicles.length > 0 && activeVehicle ? (
-            <div className="flex items-center gap-1.5">
-              <select
-                value={activeVehicle.id}
-                onChange={(e) =>
-                  updateStore((prev) => ({
-                    ...prev,
-                    activeVehicleId: e.target.value,
-                  }))
-                }
-                aria-label="Pilih motor aktif"
-                className="min-w-0 flex-1 rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs font-medium text-text-primary outline-none focus:border-accent"
-              >
-                {store.vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingVehicle(activeVehicle);
-                  setReplaceSampleOnSave(false);
-                  setVehicleModalOpen(true);
-                }}
-                className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-                title="Edit motor aktif"
-                aria-label="Edit motor aktif"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingVehicle(null);
-                setReplaceSampleOnSave(false);
-                setVehicleModalOpen(true);
-              }}
-              className="w-full rounded-lg border border-dashed border-border-studio py-2 text-xs font-medium text-text-secondary hover:border-accent hover:text-accent"
-            >
-              + Cek Motor Pertama
-            </button>
-          )}
-        </div>
-
-        {/* 3 Core Navigation Menus */}
-        <nav className="flex-1 space-y-1 p-3" aria-label="Menu utama">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors ${
-                  active
-                    ? "bg-accent text-white"
-                    : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Install PWA + Backup Indicator + mrfdl */}
-        <div className="space-y-3 border-t border-border-studio p-4">
-          <InstallAppButton />
-
-          <div className="flex items-start gap-2 rounded-lg border border-border-studio bg-bg-main p-2.5">
-            <Database className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
-            <div className="text-[11px] leading-snug">
-              <div className="font-semibold text-text-primary">
-                Data Lokal Aman
-              </div>
-              <div className="text-text-muted">
-                Cadangan:{" "}
-                <span className="num-mono">
-                  {store.lastBackupAt
-                    ? formatDateID(store.lastBackupAt)
-                    : "Belum pernah"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] text-text-muted">
-            <span>Ekosistem utilitas</span>
-            <a
-              href="https://mrfdl.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-text-primary hover:text-accent"
-            >
-              mrfdl ↗
-            </a>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Compact Top Bar (56px) */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border-studio bg-bg-card px-3 lg:hidden">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-[11px] font-bold text-white">
-            RM
-          </div>
-          {store.vehicles.length > 0 && activeVehicle ? (
-            <select
-              value={activeVehicle.id}
-              onChange={(e) =>
-                updateStore((prev) => ({
-                  ...prev,
-                  activeVehicleId: e.target.value,
-                }))
-              }
-              aria-label="Pilih motor aktif"
-              className="min-w-0 flex-1 rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs font-medium text-text-primary outline-none focus:border-accent"
-            >
-              {store.vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span className="text-xs font-semibold text-text-primary">
+            <span className="text-sm font-extrabold tracking-tight text-text-primary">
               RawatMotor
             </span>
-          )}
-        </div>
+          </a>
 
-        <div className="flex items-center gap-1.5">
-          <InstallAppButton compact />
-          <button
-            type="button"
-            onClick={() => {
-              setEditingVehicle(null);
-              setReplaceSampleOnSave(false);
-              setVehicleModalOpen(true);
-            }}
-            className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary"
-            aria-label="Tambah motor baru"
+          {/* Quick Section Navigation (Desktop) */}
+          <nav
+            className="hidden items-center gap-5 text-xs font-semibold text-text-secondary md:flex"
+            aria-label="Navigasi utama"
           >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary"
-            aria-label="Ubah tema"
-          >
-            {isDark ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
+            <a href="#garasi-saya" className="hover:text-text-primary">
+              Garasi Saya
+            </a>
+            <a href="#jelajahi-anatomi" className="hover:text-text-primary">
+              Jelajahi Anatomi
+            </a>
+            <a href="#trip-studio" className="hover:text-text-primary">
+              Trip &amp; Struk PNG
+            </a>
+            <a href="#interval-faq" className="hover:text-text-primary">
+              Interval &amp; FAQ
+            </a>
+            {activeVehicle && (
+              <button
+                type="button"
+                onClick={() => setWorkshopHandoffOpen(true)}
+                className="inline-flex items-center gap-1 text-accent hover:underline"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                Mode Bengkel
+              </button>
             )}
-          </button>
+          </nav>
+
+          {/* Paint Match + Install + Theme */}
+          <div className="flex items-center gap-2">
+            {activeVehicle && (
+              <div
+                className="hidden items-center gap-1 rounded-lg border border-border-studio bg-bg-main px-2 py-1 sm:flex"
+                role="radiogroup"
+                aria-label="Paint Match warna motor"
+              >
+                {PAINT_SWATCHES.map((sw) => {
+                  const selected =
+                    (activeVehicle.paintColor ?? "teal") === sw.id;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => handleSelectPaint(sw.id)}
+                      title={`Paint Match: ${sw.label}`}
+                      aria-label={`Warna ${sw.label}`}
+                      aria-checked={selected}
+                      role="radio"
+                      className={`h-4 w-4 rounded-full border transition-transform ${
+                        selected
+                          ? "scale-110 border-text-primary ring-2 ring-accent/30"
+                          : "border-black/15 hover:scale-105"
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
+            <InstallAppButton compact />
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rounded-lg border border-border-studio p-1.5 text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+              aria-label="Ubah tema terang atau gelap"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="min-w-0 flex-1 pb-24 lg:ml-[248px] lg:pb-12">
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-          {/* Demo Mode Banner */}
-          {store.hasSampleData && (
-            <div className="mb-5 flex flex-col justify-between gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 sm:flex-row sm:items-center">
-              <div className="text-xs text-text-primary">
-                <strong className="font-semibold">Mode Demo:</strong> Anda
-                melihat contoh <em>Motor Harian — Matic 125cc</em>. Siap cek
-                kondisi motor Anda sendiri dalam 30 detik?
-              </div>
+      {/* Main Content */}
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 sm:py-8">
+        {/* Demo Mode Banner */}
+        {store.hasSampleData && (
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 sm:flex-row sm:items-center">
+            <div className="text-xs text-text-primary">
+              <strong className="font-semibold">Mode Demo:</strong> Anda
+              melihat contoh <em>Motor Harian — Matic 125cc</em>. Cek motormu
+              sendiri dalam 30 detik.
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingVehicle(null);
+                setReplaceSampleOnSave(true);
+                setVehicleModalOpen(true);
+              }}
+              className="shrink-0 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+            >
+              Isi Data Motor Saya
+            </button>
+          </div>
+        )}
+
+        {/* Bagian A: Editorial Hero (Collapsible) */}
+        <section className="rounded-2xl border border-border-studio bg-bg-card px-6 py-6 sm:px-8 sm:py-8">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center rounded-full border border-border-studio bg-bg-main px-3 py-1 text-[11px] font-semibold text-text-secondary">
+              Aplikasi perawatan motor · Web &amp; PWA Offline
+            </span>
+            {activeVehicle && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditingVehicle(null);
-                  setReplaceSampleOnSave(true);
-                  setVehicleModalOpen(true);
-                }}
-                className="shrink-0 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
+                onClick={() => setHeroCollapsed((p) => !p)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted hover:text-text-primary"
               >
-                Isi Data Motor Saya
+                {heroCollapsed ? "Tampilkan Hero" : "Ciutkan"}
+                {heroCollapsed ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                )}
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
-          {/* Empty State if no vehicles */}
-          {!activeVehicle ? (
-            <div className="rounded-xl border border-border-studio bg-bg-card p-8 text-center sm:p-12">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
-                <Wrench className="h-6 w-6" />
-              </div>
-              <h1 className="mt-4 text-lg font-bold text-text-primary">
-                Cek Kondisi Motor Anda dalam 30 Detik
+          {!heroCollapsed && (
+            <div className="mt-4 max-w-3xl">
+              <h1 className="editorial-heading text-3xl font-extrabold text-text-primary sm:text-5xl">
+                Kenali tiap komponen. Tenang tiap perjalanan.
               </h1>
-              <p className="mx-auto mt-1.5 max-w-md text-xs text-text-muted">
-                Pilih tipe motor, masukkan odometer saat ini, dan odometer ganti
-                oli terakhir — jadwal seluruh komponen dihitung otomatis.
+              <p className="mt-3 text-sm leading-relaxed text-text-secondary sm:text-base">
+                RawatMotor memantau setiap komponen motormu — oli, filter, rem,
+                CVT, ban — dan mengingatkan sebelum servis jatuh tempo.
+                Perjalanan terhitung otomatis. Siap ditunjukkan ke montir.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingVehicle(null);
-                  setReplaceSampleOnSave(false);
-                  setVehicleModalOpen(true);
-                }}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-accent px-5 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
-              >
-                <Plus className="h-4 w-4" />
-                Mulai Cek Motor Saya
-              </button>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <a
+                  href="#garasi-saya"
+                  className="rounded-lg bg-accent px-5 py-2.5 text-xs font-bold text-white hover:bg-accent-hover"
+                >
+                  Buka Garasi Motor
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVehicle(null);
+                    setReplaceSampleOnSave(store.hasSampleData);
+                    setVehicleModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border-studio bg-bg-main px-5 py-2.5 text-xs font-bold text-text-primary hover:bg-bg-secondary"
+                >
+                  <Plus className="h-4 w-4 text-accent" />
+                  Setup Motor 30 Detik
+                </button>
+              </div>
             </div>
-          ) : (
-            <>
-              {activeTab === "overview" && (
-                <OverviewView
-                  key={activeVehicle.id}
-                  vehicle={activeVehicle}
-                  evaluations={evaluations}
-                  healthScore={healthScore}
-                  dailyKm={dailyKm}
-                  isDynamicDailyKm={isDynamicDailyKm}
-                  onUpdateOdometer={handleUpdateOdometer}
-                  onAddTrip={handleAddTrip}
-                  onDeleteTrip={handleDeleteTrip}
-                  onQuickService={openQuickService}
-                  onOpenWorkshopHandoff={() => setWorkshopHandoffOpen(true)}
-                  onNavigateToComponents={() => setActiveTab("components")}
-                />
-              )}
-
-              {activeTab === "components" && (
-                <ComponentsView
-                  key={activeVehicle.id}
-                  evaluations={evaluations}
-                  currentOdometer={activeVehicle.currentOdometer}
-                  onQuickService={openQuickService}
-                  onOpenMultiService={openMultiService}
-                  onAddComponent={handleAddComponent}
-                  onUpdateComponent={handleUpdateComponent}
-                  onDeleteComponent={handleDeleteComponent}
-                />
-              )}
-
-              {activeTab === "history" && (
-                <HistoryAndNotesView
-                  key={activeVehicle.id}
-                  vehicle={activeVehicle}
-                  evaluations={evaluations}
-                  healthScore={healthScore}
-                  segments={fuelMetrics.segments}
-                  averageKmPerLiter={fuelMetrics.averageKmPerLiter}
-                  averageCostPerKm={fuelMetrics.averageCostPerKm}
-                  monthlyExpenses={monthlyExpenses}
-                  store={store}
-                  onOpenMultiService={openMultiService}
-                  onDeleteServiceLog={handleDeleteServiceLog}
-                  onAddTrip={handleAddTrip}
-                  onDeleteTrip={handleDeleteTrip}
-                  onAddFuelLog={handleAddFuelLog}
-                  onDeleteFuelLog={handleDeleteFuelLog}
-                  onExportBackup={handleExportBackup}
-                  onImportBackup={handleImportBackup}
-                  onClearSampleOrReset={handleClearSampleOrReset}
-                />
-              )}
-            </>
           )}
-        </div>
+        </section>
+
+        {/* Empty State or Full Active Garage */}
+        {!activeVehicle ? (
+          <div
+            id="garasi-saya"
+            className="rounded-2xl border border-border-studio bg-bg-card p-10 text-center"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
+              <Wrench className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 text-lg font-bold text-text-primary">
+              Garasi Anda Masih Kosong
+            </h2>
+            <p className="mx-auto mt-1 max-w-md text-xs text-text-muted">
+              Mulai setup 30 detik untuk membuat jadwal perawatan otomatis sesuai
+              tipe motor Anda.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingVehicle(null);
+                setReplaceSampleOnSave(false);
+                setVehicleModalOpen(true);
+              }}
+              className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-accent px-5 py-2.5 text-xs font-semibold text-white hover:bg-accent-hover"
+            >
+              <Plus className="h-4 w-4" />
+              Setup Motor 30 Detik
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Bagian A2: Main 2-Column Garage Dashboard + 3-Size Widget */}
+            <GarageDashboard
+              key={activeVehicle.id}
+              vehicles={store.vehicles}
+              activeVehicle={activeVehicle}
+              evaluations={evaluations}
+              healthScore={healthScore}
+              dailyKm={dailyKm}
+              isDynamicDailyKm={isDynamicDailyKm}
+              onSelectVehicle={(id) =>
+                updateStore((prev) => ({ ...prev, activeVehicleId: id }))
+              }
+              onAddVehicle={() => {
+                setEditingVehicle(null);
+                setReplaceSampleOnSave(false);
+                setVehicleModalOpen(true);
+              }}
+              onEditVehicle={() => {
+                setEditingVehicle(activeVehicle);
+                setReplaceSampleOnSave(false);
+                setVehicleModalOpen(true);
+              }}
+              onUpdateOdometer={handleUpdateOdometer}
+              onQuickService={openQuickService}
+              onOpenWorkshopHandoff={() => setWorkshopHandoffOpen(true)}
+              onAddComponent={handleAddComponent}
+              onUpdateComponent={handleUpdateComponent}
+              onDeleteComponent={handleDeleteComponent}
+            />
+
+            {/* Bagian B: Interactive X-Ray Anatomy Explorer */}
+            <AnatomyExplorer
+              evaluations={evaluations}
+              paintColor={activeVehicle.paintColor}
+              onQuickService={openQuickService}
+            />
+
+            {/* Bagian C: Trip Logger & 6-Format Share Studio */}
+            <TripShareStudio
+              key={`trip-${activeVehicle.id}`}
+              vehicle={activeVehicle}
+              evaluations={evaluations}
+              onAddTrip={handleAddTrip}
+              onDeleteTrip={handleDeleteTrip}
+            />
+
+            {/* Riwayat Servis, Catatan BBM km/L & Backup JSON */}
+            <section id="riwayat-catatan">
+              <HistoryAndNotesView
+                key={`hist-${activeVehicle.id}`}
+                vehicle={activeVehicle}
+                evaluations={evaluations}
+                healthScore={healthScore}
+                segments={fuelMetrics.segments}
+                averageKmPerLiter={fuelMetrics.averageKmPerLiter}
+                averageCostPerKm={fuelMetrics.averageCostPerKm}
+                monthlyExpenses={monthlyExpenses}
+                store={store}
+                onOpenMultiService={openMultiService}
+                onDeleteServiceLog={handleDeleteServiceLog}
+                onAddTrip={handleAddTrip}
+                onDeleteTrip={handleDeleteTrip}
+                onAddFuelLog={handleAddFuelLog}
+                onDeleteFuelLog={handleDeleteFuelLog}
+                onExportBackup={handleExportBackup}
+                onImportBackup={handleImportBackup}
+                onClearSampleOrReset={handleClearSampleOrReset}
+              />
+            </section>
+          </>
+        )}
+
+        {/* Bagian E: Empathy Story, Interval Reference Table & FAQ */}
+        <EditorialSections />
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar (3 Core Tabs) */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-border-studio bg-bg-card lg:hidden"
-        aria-label="Navigasi bawah"
-      >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${
-                active ? "text-accent" : "text-text-muted"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.shortLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Footer */}
+      <footer className="border-t border-border-studio bg-bg-card py-6 text-center text-xs text-text-muted">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6">
+          <span>
+            <strong className="text-text-primary">RawatMotor</strong> · Utilitas
+            Perawatan Sepeda Motor Offline-First
+          </span>
+          <a
+            href="https://mrfdl.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-text-primary hover:text-accent"
+          >
+            Dibangun oleh mrfdl ↗
+          </a>
+        </div>
+      </footer>
 
       {/* Modals */}
       {vehicleModalOpen && (
@@ -736,7 +664,7 @@ export function RawatMotorApp() {
           vehicle={activeVehicle}
           evaluations={evaluations}
           dailyKm={dailyKm}
-          onOpenServiceRecord={openMultiService}
+          onSaveServiceLog={handleSaveServiceLog}
         />
       )}
     </div>

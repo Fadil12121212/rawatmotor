@@ -4,6 +4,7 @@
 
 :root {
   --bg-main: #F5F4F0;
+  --bg-soft: #FAFAF8;
   --bg-card: #FFFFFF;
   --bg-secondary: #ECEAE3;
   --border-color: #DCD9D0;
@@ -13,13 +14,13 @@
   --accent: #0F766E;
   --accent-hover: #115E59;
   --accent-text: #FFFFFF;
-  --accent-tint: rgba(15, 118, 110, 0.1);
 }
 
 .dark {
-  --bg-main: #141312;
-  --bg-card: #1C1B19;
-  --bg-secondary: #242320;
+  --bg-main: #111110;
+  --bg-soft: #161514;
+  --bg-card: #1A1918;
+  --bg-secondary: #242321;
   --border-color: #2E2C28;
   --text-primary: #F4F4F5;
   --text-secondary: #A1A1AA;
@@ -27,11 +28,11 @@
   --accent: #0F766E;
   --accent-hover: #115E59;
   --accent-text: #FFFFFF;
-  --accent-tint: rgba(15, 118, 110, 0.15);
 }
 
 @theme inline {
   --color-bg-main: var(--bg-main);
+  --color-bg-soft: var(--bg-soft);
   --color-bg-card: var(--bg-card);
   --color-bg-secondary: var(--bg-secondary);
   --color-border-studio: var(--border-color);
@@ -57,12 +58,16 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.editorial-heading {
+  letter-spacing: -0.025em;
+}
+
 .num-mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom thin scrollbar for Warm Stone Atelier */
+/* Custom thin scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

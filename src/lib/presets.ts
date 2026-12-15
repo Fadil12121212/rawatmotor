@@ -1,8 +1,34 @@
 import {
   ComponentCategory,
   MaintenanceComponent,
+  PaintColorId,
   VehicleClass,
 } from "@/types/rawatmotor";
+
+export interface PaintSwatch {
+  id: PaintColorId;
+  label: string;
+  hex: string;
+  textOnColor: string;
+}
+
+export const PAINT_SWATCHES: PaintSwatch[] = [
+  { id: "teal", label: "Teal", hex: "#0F766E", textOnColor: "#FFFFFF" },
+  { id: "black", label: "Hitam Doff", hex: "#27272A", textOnColor: "#FFFFFF" },
+  {
+    id: "white",
+    label: "Putih Mutiara",
+    hex: "#E4E4E7",
+    textOnColor: "#18181B",
+  },
+  { id: "red", label: "Merah", hex: "#DC2626", textOnColor: "#FFFFFF" },
+  { id: "blue", label: "Biru", hex: "#2563EB", textOnColor: "#FFFFFF" },
+  { id: "yellow", label: "Kuning", hex: "#D97706", textOnColor: "#FFFFFF" },
+];
+
+export function getPaintSwatch(id?: PaintColorId): PaintSwatch {
+  return PAINT_SWATCHES.find((p) => p.id === id) ?? PAINT_SWATCHES[0];
+}
 
 export interface VehicleClassMeta {
   id: VehicleClass;
