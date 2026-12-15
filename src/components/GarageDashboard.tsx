@@ -35,7 +35,7 @@ import {
   Vehicle,
 } from "@/types/rawatmotor";
 import { getStatusBarColor } from "@/components/StatusBadge";
-import { AnatomyHotspot, MotorcycleSvg } from "@/components/MotorcycleSvg";
+import { AnatomyHotspot, ScooterIllustration } from "@/components/ScooterIllustration";
 
 interface GarageDashboardProps {
   activeVehicle: Vehicle;
@@ -94,7 +94,7 @@ function shortPartName(name: string): string {
 }
 
 function RadialHealthGauge({ score }: { score: number }) {
-  const radius = 50;
+  const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, score));
   const offset = circumference - (clamped / 100) * circumference;
@@ -104,33 +104,33 @@ function RadialHealthGauge({ score }: { score: number }) {
 
   return (
     <div className="flex flex-col items-center justify-center">
-      <div className="relative flex h-[120px] w-[120px] items-center justify-center">
-        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+      <div className="relative flex h-[108px] w-[108px] items-center justify-center">
+        <svg viewBox="0 0 108 108" className="h-full w-full -rotate-90">
           <circle
-            cx="60"
-            cy="60"
+            cx="54"
+            cy="54"
             r={radius}
             fill="none"
             stroke="var(--bg-secondary)"
-            strokeWidth="10"
+            strokeWidth="9"
           />
           <circle
-            cx="60"
-            cy="60"
+            cx="54"
+            cy="54"
             r={radius}
             fill="none"
             stroke={strokeColor}
-            strokeWidth="10"
+            strokeWidth="9"
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
           />
         </svg>
-        <span className="num-mono absolute text-3xl font-extrabold tracking-tight text-text-primary">
+        <span className="num-mono absolute text-2xl font-extrabold tracking-tight text-text-primary">
           {clamped}%
         </span>
       </div>
-      <span className="mt-2 text-xs font-semibold text-text-secondary">
+      <span className="mt-1.5 text-xs font-semibold text-text-secondary">
         Kesehatan Motor
       </span>
     </div>
@@ -200,8 +200,8 @@ export function GarageDashboard({
       spots.push({
         id: "Mesin & Pelumas",
         label: "Mesin",
-        cx: 222,
-        cy: 150,
+        cx: 240,
+        cy: 212,
         color: statusHex(engine.status),
         active: highlightedCategory === "Mesin & Pelumas",
       });
@@ -210,8 +210,8 @@ export function GarageDashboard({
       spots.push({
         id: "Pengereman & Ban",
         label: "Rem",
-        cx: 332,
-        cy: 180,
+        cx: 356,
+        cy: 256,
         color: statusHex(brake.status),
         active: highlightedCategory === "Pengereman & Ban",
       });
@@ -220,8 +220,8 @@ export function GarageDashboard({
       spots.push({
         id: "CVT & Penggerak",
         label: "CVT",
-        cx: 162,
-        cy: 168,
+        cx: 174,
+        cy: 248,
         color: statusHex(cvt.status),
         active: highlightedCategory === "CVT & Penggerak",
       });
@@ -291,13 +291,13 @@ export function GarageDashboard({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* 1. Hero Split Card */}
       <section className="overflow-hidden rounded-2xl border border-border-studio bg-bg-card">
-        <div className="grid grid-cols-1 divide-y divide-border-studio lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-          {/* Left: 3/4 Motor Illustration + Matching Helmet */}
+        <div className="grid grid-cols-1 divide-y divide-border-studio md:grid-cols-12 md:divide-x md:divide-y-0">
+          {/* Left: 3/4 Scooter Illustration + Matching Helmet */}
           <div
-            className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7"
+            className="flex flex-col justify-between p-5 sm:p-6 md:col-span-7"
             style={{
               background: `radial-gradient(circle at 50% 60%, ${paint.hex}10, transparent 70%)`,
             }}
@@ -311,7 +311,7 @@ export function GarageDashboard({
               </span>
             </div>
 
-            <MotorcycleSvg
+            <ScooterIllustration
               paintColor={activeVehicle.paintColor}
               showHelmet
               hotspots={heroHotspots}
@@ -319,7 +319,7 @@ export function GarageDashboard({
                 const cat = catId as ComponentCategory;
                 setHighlightedCategory((prev) => (prev === cat ? null : cat));
               }}
-              className="mx-auto my-2 h-52 w-full max-w-md sm:h-56"
+              className="mx-auto max-h-[290px] w-full max-w-md"
             />
 
             {highlightedCategory ? (
@@ -335,80 +335,76 @@ export function GarageDashboard({
                   Reset
                 </button>
               </div>
-            ) : (
-              <div className="h-4" />
-            )}
+            ) : null}
           </div>
 
           {/* Right: Health & Odometer Cockpit */}
-          <div className="flex flex-col divide-y divide-border-studio lg:col-span-5">
-            {/* Top: Radial Health Gauge */}
-            <div className="flex flex-1 items-center justify-center p-5 sm:p-6">
+          <div className="flex flex-col justify-between divide-y divide-border-studio md:col-span-5">
+            {/* Top: Compact Radial Health Gauge */}
+            <div className="flex flex-col items-center justify-center px-5 py-5">
               <RadialHealthGauge score={healthScore} />
             </div>
 
             {/* Bottom: Digital Odometer + Quick Pills + Paint Match */}
-            <div className="space-y-4 p-5 sm:p-6">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                  Odometer Saat Ini
-                </div>
-
-                {editingOdo ? (
-                  <form
-                    onSubmit={handleManualOdoSubmit}
-                    className="mt-1 flex items-center gap-2"
-                  >
-                    <input
-                      type="number"
-                      value={odoInput}
-                      onChange={(e) => setOdoInput(e.target.value)}
-                      min={0}
-                      autoFocus
-                      className="num-mono w-36 rounded-lg border border-accent bg-bg-main px-2.5 py-1 text-xl font-bold text-text-primary outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-lg bg-accent p-1.5 text-white hover:bg-accent-hover"
-                      aria-label="Simpan odometer"
-                    >
-                      <Check className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingOdo(false)}
-                      className="rounded-lg border border-border-studio p-1.5 text-text-muted"
-                      aria-label="Batal"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOdoInput(String(activeVehicle.currentOdometer));
-                      setEditingOdo(true);
-                    }}
-                    title="Klik untuk ubah odometer"
-                    className="num-mono mt-0.5 text-left text-3xl font-extrabold tracking-tight text-text-primary hover:text-accent"
-                  >
-                    {formatNumber(activeVehicle.currentOdometer)}{" "}
-                    <span className="text-base font-semibold text-text-muted">
-                      km
-                    </span>
-                  </button>
-                )}
+            <div className="flex flex-col items-center justify-center gap-2.5 px-5 py-5 text-center">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                ODOMETER SAAT INI
               </div>
 
+              {editingOdo ? (
+                <form
+                  onSubmit={handleManualOdoSubmit}
+                  className="flex items-center justify-center gap-2"
+                >
+                  <input
+                    type="number"
+                    value={odoInput}
+                    onChange={(e) => setOdoInput(e.target.value)}
+                    min={0}
+                    autoFocus
+                    className="num-mono w-32 rounded-lg border border-accent bg-bg-main px-2.5 py-1 text-center text-xl font-bold text-text-primary outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-accent p-1.5 text-white hover:bg-accent-hover"
+                    aria-label="Simpan odometer"
+                  >
+                    <Check className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingOdo(false)}
+                    className="rounded-lg border border-border-studio p-1.5 text-text-muted"
+                    aria-label="Batal"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOdoInput(String(activeVehicle.currentOdometer));
+                    setEditingOdo(true);
+                  }}
+                  title="Klik untuk ubah odometer"
+                  className="num-mono text-2xl font-bold tracking-tight text-text-primary hover:text-accent sm:text-3xl"
+                >
+                  {formatNumber(activeVehicle.currentOdometer)}{" "}
+                  <span className="text-sm font-semibold text-text-muted">
+                    km
+                  </span>
+                </button>
+              )}
+
               {/* 3 Quick Pills */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-center gap-2">
                 {[10, 25, 50].map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => handleQuickAdd(d)}
-                    className="num-mono rounded-full bg-bg-secondary px-3.5 py-1.5 text-xs font-bold text-text-primary transition-colors hover:bg-accent hover:text-white"
+                    className="num-mono rounded-full bg-bg-secondary px-3 py-1 text-xs font-bold text-text-primary transition-colors hover:bg-accent hover:text-white"
                   >
                     +{d}
                   </button>
@@ -417,7 +413,7 @@ export function GarageDashboard({
 
               {/* 6 Paint Match Dots */}
               <div
-                className="flex items-center gap-2 pt-1"
+                className="flex items-center justify-center gap-2 pt-0.5"
                 role="radiogroup"
                 aria-label="Paint Match"
               >
@@ -452,7 +448,7 @@ export function GarageDashboard({
       {criticalBrakes.length > 0 && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-2xl bg-[#E11D48] px-5 py-3 text-white"
+          className="flex items-center justify-between gap-3 rounded-2xl bg-[#E11D48] px-5 py-2.5 text-white"
         >
           <div className="flex items-center gap-2.5 text-xs font-bold">
             <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -474,7 +470,7 @@ export function GarageDashboard({
       )}
 
       {/* 3. Bento Grid Component Cards */}
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {visibleEval.map((ev) => {
           const c = ev.component;
           const statusWord =

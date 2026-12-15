@@ -298,14 +298,14 @@ export function RawatMotorApp() {
 
   return (
     <div className="min-h-screen bg-bg-main text-text-primary">
-      {/* Top Navbar (60px) */}
-      <header className="sticky top-0 z-40 h-[60px] border-b border-border-studio bg-bg-card/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+      {/* Top Navbar (64px) */}
+      <header className="sticky top-0 z-40 border-b border-border-studio bg-bg-card/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           {/* Left: BrandLogo + Active Vehicle Switcher */}
-          <div className="flex min-w-0 items-center gap-3">
-            <BrandLogo />
+          <div className="flex min-w-0 shrink items-center gap-2.5">
+            <BrandLogo className="shrink-0" />
             {store.vehicles.length > 0 && activeVehicle && (
-              <div className="hidden items-center gap-1 sm:flex">
+              <div className="hidden items-center gap-1.5 sm:flex">
                 <select
                   value={activeVehicle.id}
                   onChange={(e) =>
@@ -315,7 +315,7 @@ export function RawatMotorApp() {
                     }))
                   }
                   aria-label="Pilih motor aktif"
-                  className="max-w-[150px] truncate rounded-full border border-border-studio bg-bg-main px-3 py-1 text-xs font-semibold text-text-primary outline-none focus:border-accent"
+                  className="max-w-[150px] truncate rounded-full border border-border-studio bg-bg-secondary px-3 py-1.5 text-xs font-medium text-text-primary outline-none focus:border-accent sm:max-w-[190px]"
                 >
                   {store.vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -330,7 +330,7 @@ export function RawatMotorApp() {
                     setReplaceSampleOnSave(false);
                     setVehicleModalOpen(true);
                   }}
-                  className="flex h-7 w-7 items-center justify-center rounded-full border border-border-studio bg-bg-main text-accent hover:border-accent"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-accent hover:border-accent"
                   aria-label="Tambah motor"
                   title="Tambah Motor"
                 >
@@ -342,7 +342,7 @@ export function RawatMotorApp() {
 
           {/* Center: Segmented Pill Control (Desktop) */}
           <nav
-            className="hidden rounded-full border border-border-studio bg-bg-main p-1 md:flex"
+            className="hidden shrink-0 rounded-full border border-border-studio bg-bg-main p-1 md:flex"
             aria-label="Navigasi utama"
           >
             {TABS.map((tab) => {
@@ -352,7 +352,7 @@ export function RawatMotorApp() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
+                  className={`whitespace-nowrap rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
                     active
                       ? "bg-[#0F766E] text-white"
                       : "text-text-secondary hover:text-text-primary"
@@ -364,16 +364,16 @@ export function RawatMotorApp() {
             })}
           </nav>
 
-          {/* Right: Mode Bengkel + 36x36 Circular Icon Buttons */}
-          <div className="flex items-center gap-2">
+          {/* Right: Mode Bengkel (single-line) + 36x36 Circular Icon Buttons */}
+          <div className="flex shrink-0 items-center gap-2">
             {activeVehicle && (
               <button
                 type="button"
                 onClick={() => setWorkshopHandoffOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#115E59]"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#115E59]"
               >
-                <Wrench className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Mode Bengkel</span>
+                <Wrench className="h-3.5 w-3.5 shrink-0" />
+                <span>Mode Bengkel</span>
               </button>
             )}
 
@@ -384,7 +384,7 @@ export function RawatMotorApp() {
                 setReplaceSampleOnSave(false);
                 setVehicleModalOpen(true);
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
               aria-label="Tambah atau atur motor"
               title="Tambah / Atur Motor"
             >
@@ -394,7 +394,7 @@ export function RawatMotorApp() {
             <button
               type="button"
               onClick={() => setIntervalGuideOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
               aria-label="Panduan Interval"
               title="Panduan Interval"
             >
@@ -406,7 +406,7 @@ export function RawatMotorApp() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
               aria-label="Ubah tema"
               title={isDark ? "Mode Terang" : "Mode Gelap"}
             >
@@ -421,7 +421,7 @@ export function RawatMotorApp() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-4 sm:px-6">
         {/* Mobile Segmented Pill Control */}
         <nav
           className="grid grid-cols-3 rounded-full border border-border-studio bg-bg-card p-1 md:hidden"

@@ -9,7 +9,7 @@ import {
   PaintColorId,
 } from "@/types/rawatmotor";
 import { StatusBadge, getStatusBarColor } from "@/components/StatusBadge";
-import { AnatomyHotspot, MotorcycleSvg } from "@/components/MotorcycleSvg";
+import { AnatomyHotspot, ScooterIllustration } from "@/components/ScooterIllustration";
 
 type AreaId = "semua" | "mesin" | "radiator" | "aki" | "rem" | "cvt";
 
@@ -32,8 +32,8 @@ const AREAS: AreaDef[] = [
   {
     id: "mesin",
     label: "Mesin",
-    cx: 225,
-    cy: 145,
+    cx: 240,
+    cy: 212,
     matches: (name, cat) =>
       cat === "Mesin & Pelumas" && !name.toLowerCase().includes("filter udara"),
   },
@@ -41,29 +41,29 @@ const AREAS: AreaDef[] = [
     id: "radiator",
     label: "Radiator",
     cx: 286,
-    cy: 130,
+    cy: 192,
     matches: (name, cat) =>
       cat === "Pendingin & Mesin" || name.toLowerCase().includes("filter udara"),
   },
   {
     id: "aki",
     label: "Aki & Kelistrikan",
-    cx: 326,
-    cy: 95,
+    cx: 336,
+    cy: 152,
     matches: (_name, cat) => cat === "Kelistrikan",
   },
   {
     id: "rem",
     label: "Rem & Ban",
-    cx: 352,
-    cy: 164,
+    cx: 356,
+    cy: 256,
     matches: (_name, cat) => cat === "Pengereman & Ban",
   },
   {
     id: "cvt",
     label: "CVT / Rantai",
-    cx: 175,
-    cy: 158,
+    cx: 174,
+    cy: 248,
     matches: (_name, cat) => cat === "CVT & Penggerak",
   },
 ];
@@ -181,9 +181,10 @@ export function AnatomyExplorer({
 
       {/* Centered Large X-Ray Motorcycle Inspector */}
       <div className="relative overflow-hidden rounded-2xl border border-border-studio bg-bg-card p-6 sm:p-10">
-        <MotorcycleSvg
+        <ScooterIllustration
           paintColor={paintColor}
           xray={selectedArea !== "semua"}
+          showHelmet={false}
           hotspots={hotspots}
           onSelectHotspot={(id) => {
             const areaId = id as AreaId;
