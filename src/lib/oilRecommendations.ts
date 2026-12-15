@@ -50,12 +50,12 @@ export function getOilRecommendationForVehicle(
           note: "Motor EV hub-drive tanpa gearbox tidak memerlukan oli mesin/reducer.",
         },
         dailySemiSynth: {
-          tier: "Harian Heavy-Duty",
+          tier: "Harian Semi-Sintetis",
           products: ["Pertamina Rored EPA 80W-90", "Shell Spirax S2 A"],
           note: "Melindungi gigi reduksi dari torsi instan motor listrik.",
         },
         fullSynthEster: {
-          tier: "Full Synthetic",
+          tier: "Full Sintetis",
           products: ["Motul Gear 300 75W-90", "Motul Scooter Gear Plus"],
           note: "Tahan suhu tinggi dan meminimalkan dengungan gearbox.",
         },
@@ -78,19 +78,19 @@ export function getOilRecommendationForVehicle(
         oem: {
           tier: "Standar OEM Pabrikan",
           products: isKaw
-            ? ["Kawasaki 2T Semi-Synth", "Idemitsu 2T"]
+            ? ["Kawasaki 2T Semi-Sintetis", "Idemitsu 2T"]
             : isYam
             ? ["Yamalube 2T"]
             : ["Idemitsu 2T", "SGP 2T"],
           note: "Aman untuk pompa oli samping (OLS) dan minim kerak Super KIPS / YPVS.",
         },
         dailySemiSynth: {
-          tier: "Harian Semi-Synthetic",
+          tier: "Harian Semi-Sintetis",
           products: ["Evalube 2T Pro", "Castrol Activ 2T", "Pertamina Mesran 2T"],
           note: "Ekonomis untuk pemakaian harian dengan asap terkendali.",
         },
         fullSynthEster: {
-          tier: "Full Synthetic / Ester",
+          tier: "Full Sintetis / Ester",
           products: ["Motul 510 2T", "Motul 710 2T", "IPONE R2000 RS"],
           note: "Wajib untuk RPM tinggi/touring 2-tak agar dinding silinder anti-macet.",
         },
@@ -116,12 +116,12 @@ export function getOilRecommendationForVehicle(
           note: "Formulasi khusus mesin i-get berpendingin udara/cairan Eropa.",
         },
         dailySemiSynth: {
-          tier: "Harian Semi-Synthetic",
+          tier: "Harian Semi-Sintetis",
           products: ["Shell Advance AX7 Scooter 10W-40", "Castrol Power1 Scooter"],
           note: "Cocok untuk stop-and-go macet perkotaan.",
         },
         fullSynthEster: {
-          tier: "Full Synthetic / Ester",
+          tier: "Full Sintetis / Ester",
           products: [
             "Motul Scooter Power LE 5W-40",
             "Liqui Moly Motorbike Scooter 5W-40",
@@ -164,7 +164,7 @@ export function getOilRecommendationForVehicle(
     const cap = vehicle.specs?.engineOilVolume || "0,8 L";
 
     const oemProducts = isHonda
-      ? ["AHM Oil MPX 2 10W-30", "AHM Oil SPX 2 10W-30 Full Synth"]
+      ? ["AHM Oil MPX 2 10W-30", "AHM Oil SPX 2 10W-30 Full Sintetis"]
       : isYamaha
       ? [
           "Yamalube Matic / Power Matic 10W-40",
@@ -186,7 +186,7 @@ export function getOilRecommendationForVehicle(
           note: "Aditif friction modifier rendah gesekan khusus kopling kering CVT.",
         },
         dailySemiSynth: {
-          tier: "Harian Semi-Synthetic",
+          tier: "Harian Semi-Sintetis",
           products: [
             `Federal Matic ${sae === "10W-30" ? "30" : "40"}`,
             `Shell Advance AX7 Scooter ${sae}`,
@@ -196,7 +196,7 @@ export function getOilRecommendationForVehicle(
           note: "Pilihan paling populer untuk komuter harian di iklim tropis.",
         },
         fullSynthEster: {
-          tier: "Full Synthetic / Ester",
+          tier: "Full Sintetis / Ester",
           products: [
             "X-TEN Double Ester Matic",
             `Motul Scooter LE / Power ${sae}`,
@@ -249,11 +249,11 @@ export function getOilRecommendationForVehicle(
   const cap = vehicle.specs?.engineOilVolume || "1,0 L";
 
   const oemProducts = isHonda
-    ? ["AHM Oil MPX 1 10W-30", "AHM Oil SPX 1 10W-30 Full Synth"]
+    ? ["AHM Oil MPX 1 10W-30", "AHM Oil SPX 1 10W-30 Full Sintetis"]
     : isYamaha
     ? ["Yamalube Sport 10W-40", "Yamalube Super Sport 10W-40"]
     : isSuzuki
-    ? ["Ecstar R7000 10W-40", "Ecstar R9000 10W-40 Full Synth"]
+    ? ["Ecstar R7000 10W-40", "Ecstar R9000 10W-40 Full Sintetis"]
     : isKawasaki
     ? ["Kawasaki Genuine Oil 10W-40", "Kawasaki Ultimate 10W-40"]
     : isRoyalEnfield
@@ -274,7 +274,7 @@ export function getOilRecommendationForVehicle(
         note: "Diformulasikan untuk kopling basah agar perpindahan gigi presisi & anti-selip.",
       },
       dailySemiSynth: {
-        tier: "Harian Semi-Synthetic",
+        tier: "Harian Semi-Sintetis",
         products: [
           "Shell Advance AX7 10W-40",
           "Pertamina Enduro 4T Racing 10W-40",
@@ -284,7 +284,7 @@ export function getOilRecommendationForVehicle(
         note: "Tahan gesekan tinggi untuk lalu lintas macet dan touring ringan.",
       },
       fullSynthEster: {
-        tier: "Full Synthetic / Ester",
+        tier: "Full Sintetis / Ester",
         products: [
           "Motul 5100 / 7100 Ester 10W-40",
           "Shell Advance Ultra 10W-40",

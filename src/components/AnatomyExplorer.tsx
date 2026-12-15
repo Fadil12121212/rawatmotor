@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { BookOpen, Lock, Move, Wrench } from "lucide-react";
+import { Lock, Move, Search, Wrench } from "lucide-react";
 import {
   formatDateID,
   formatNumber,
@@ -36,7 +36,7 @@ const AREAS: AreaDef[] = [
   },
   {
     id: "mesin",
-    label: "Mesin",
+    label: "Mesin & Oli",
     defaultPos: { x: 46, y: 58 },
     matches: (name, cat) =>
       cat === "Mesin & Pelumas" &&
@@ -54,7 +54,7 @@ const AREAS: AreaDef[] = [
   },
   {
     id: "aki",
-    label: "Aki & Kelistrikan",
+    label: "Kelistrikan",
     defaultPos: { x: 64, y: 36 },
     matches: (_name, cat) => cat === "Kelistrikan",
   },
@@ -110,6 +110,7 @@ export function AnatomyExplorer({
   const [focusedComponentId, setFocusedComponentId] = useState<string | null>(
     null
   );
+  const [searchQuery, setSearchQuery] = useState("");
   const [editPinsMode, setEditPinsMode] = useState(false);
   const [draggingArea, setDraggingArea] = useState<AreaId | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -128,7 +129,13 @@ export function AnatomyExplorer({
     return map;
   }, [evaluations]);
 
-  const activeItems = areaStats.get(selectedArea)?.items ?? [];
+  const activeItems = useMemo(() => {
+    const raw = areaStats.get(selectedArea)?.items ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || selectedArea !== "semua") return raw;
+    return raw.filter((ev) => ev.component.name.toLowerCase().includes(q));
+  }, [areaStats, selectedArea, searchQuery]);
+
   const activeMeta = AREAS.find((a) => a.id === selectedArea) ?? AREAS[0];
   const focusedEval =
     activeItems.find((e) => e.component.id === focusedComponentId) ??
@@ -136,7 +143,7 @@ export function AnatomyExplorer({
     null;
 
   const knowledge = focusedEval
-    ? getComponentKnowledge(focusedEval.component.name)
+    ? getComponentKnowledge(focusedEval.component.name, vehicle.name)
     : null;
 
   const oilRec = useMemo(
@@ -170,9 +177,9 @@ export function AnatomyExplorer({
 
   return (
     <div className="space-y-4">
-      {/* Top Area Pills + Pin Lock Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
+      {/* Top Bar: Single-Row Scrollable 6 Zone Filter Pills + Pin Lock */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
           {AREAS.map((area) => {
             const active = selectedArea === area.id;
             const stat = areaStats.get(area.id);
@@ -183,8 +190,9 @@ export function AnatomyExplorer({
                 onClick={() => {
                   setSelectedArea(area.id);
                   setFocusedComponentId(null);
+                  setSearchQuery("");
                 }}
-                className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? "border-accent bg-accent text-white"
                     : "border-border-studio bg-bg-card text-text-secondary hover:text-text-primary"
@@ -212,7 +220,7 @@ export function AnatomyExplorer({
             setEditPinsMode((prev) => !prev);
             setDraggingArea(null);
           }}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
             editPinsMode
               ? "border-accent bg-accent text-white"
               : "border-border-studio bg-bg-card text-text-secondary hover:text-text-primary"
@@ -232,139 +240,179 @@ export function AnatomyExplorer({
         </button>
       </div>
 
-      {/* 2-Column Split Layout */}
+      {/* 2-Column Split Layout (lg:col-span-5 Left Stage+List | lg:col-span-7 Right Clean Detail) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left: Technical Stage with BikeStage + Draggable Pins */}
-        <div
-          ref={stageRef}
-          onPointerMove={handlePointerMove}
-          onPointerUp={() => setDraggingArea(null)}
-          className="relative flex min-h-[340px] select-none items-center justify-center overflow-hidden rounded-2xl border border-border-studio bg-[#ECEAE3] p-6 dark:bg-[#262522] lg:col-span-7"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(24,24,27,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(24,24,27,0.06) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
-        >
-          <div className="relative mx-auto flex w-full max-w-lg items-center justify-center">
-            <BikeStage
-              vehicleName={vehicle.name}
-              vehicleClass={vehicle.vehicleClass}
-              paintColor={vehicle.paintColor}
-              photoDataUrl={photoDataUrl}
-              xray={selectedArea !== "semua"}
-              onOpenPhotoModal={onOpenPhotoModal}
-              className="max-h-[320px] w-full"
-            />
+        {/* Left Column: BikeStage + Zone Component List */}
+        <div className="space-y-4 lg:col-span-5">
+          <div
+            ref={stageRef}
+            onPointerMove={handlePointerMove}
+            onPointerUp={() => setDraggingArea(null)}
+            className="relative flex min-h-[260px] select-none items-center justify-center overflow-hidden rounded-2xl border border-border-studio bg-[#ECEAE3] p-5 dark:bg-[#262522]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, rgba(24,24,27,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(24,24,27,0.05) 1px, transparent 1px)",
+              backgroundSize: "24px 24px",
+            }}
+          >
+            <div className="relative mx-auto flex w-full max-w-md items-center justify-center">
+              <BikeStage
+                vehicleName={vehicle.name}
+                vehicleClass={vehicle.vehicleClass}
+                paintColor={vehicle.paintColor}
+                photoDataUrl={photoDataUrl}
+                xray={selectedArea !== "semua"}
+                onOpenPhotoModal={onOpenPhotoModal}
+                className="max-h-[240px] w-full"
+              />
 
-            {AREAS.filter((a) => a.id !== "semua").map((area) => {
-              const stat = areaStats.get(area.id);
-              if (!stat || stat.items.length === 0) return null;
-              const color = statusColor(stat.status);
-              const pos = getPinPos(area);
-              const isSelected = selectedArea === area.id;
-              const dimmed = selectedArea !== "semua" && !isSelected;
+              {AREAS.filter((a) => a.id !== "semua").map((area) => {
+                const stat = areaStats.get(area.id);
+                if (!stat || stat.items.length === 0) return null;
+                const color = statusColor(stat.status);
+                const pos = getPinPos(area);
+                const isSelected = selectedArea === area.id;
+                const dimmed = selectedArea !== "semua" && !isSelected;
 
-              return (
-                <button
-                  key={area.id}
-                  type="button"
-                  onPointerDown={() => {
-                    if (editPinsMode) setDraggingArea(area.id);
-                  }}
-                  onClick={() => {
-                    if (!editPinsMode) {
-                      setSelectedArea(area.id);
-                      setFocusedComponentId(null);
-                    }
-                  }}
-                  title={area.label}
-                  aria-label={`Pin ${area.label}`}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow-sm transition-transform ${
-                    editPinsMode ? "cursor-grab active:cursor-grabbing" : ""
-                  } ${isSelected ? "scale-125" : "hover:scale-110"} ${
-                    dimmed ? "opacity-40" : "opacity-100"
-                  }`}
-                  style={{
-                    left: `${pos.x}%`,
-                    top: `${pos.y}%`,
-                    backgroundColor: color,
-                  }}
-                >
-                  <span
-                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-40"
-                    style={{ backgroundColor: color }}
+                return (
+                  <button
+                    key={area.id}
+                    type="button"
+                    onPointerDown={() => {
+                      if (editPinsMode) setDraggingArea(area.id);
+                    }}
+                    onClick={() => {
+                      if (!editPinsMode) {
+                        setSelectedArea(area.id);
+                        setFocusedComponentId(null);
+                      }
+                    }}
+                    title={area.label}
+                    aria-label={`Pin ${area.label}`}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white transition-transform ${
+                      editPinsMode ? "cursor-grab active:cursor-grabbing" : ""
+                    } ${isSelected ? "scale-125" : "hover:scale-110"} ${
+                      dimmed ? "opacity-40" : "opacity-100"
+                    }`}
+                    style={{
+                      left: `${pos.x}%`,
+                      top: `${pos.y}%`,
+                      backgroundColor: color,
+                    }}
+                  >
+                    <span
+                      className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-40"
+                      style={{ backgroundColor: color }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Zone Component List */}
+          <div className="overflow-hidden rounded-2xl border border-border-studio bg-bg-card">
+            <div className="flex items-center justify-between border-b border-border-studio px-4 py-3">
+              <span className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                {activeMeta.label}
+              </span>
+              <span className="num-mono text-xs font-semibold text-text-muted">
+                {activeItems.length} item
+              </span>
+            </div>
+
+            {selectedArea === "semua" && (
+              <div className="border-b border-border-studio px-3 py-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari suku cadang..."
+                    className="w-full rounded-lg bg-bg-main py-1.5 pl-8 pr-3 text-xs text-text-primary outline-none placeholder:text-text-muted"
                   />
-                </button>
-              );
-            })}
+                </div>
+              </div>
+            )}
+
+            <div className="max-h-72 divide-y divide-border-studio overflow-y-auto">
+              {activeItems.map((ev) => {
+                const isFocused = focusedEval?.component.id === ev.component.id;
+                return (
+                  <button
+                    key={ev.component.id}
+                    type="button"
+                    onClick={() => setFocusedComponentId(ev.component.id)}
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-3 px-4 py-2 text-left text-xs transition-colors ${
+                      isFocused
+                        ? "bg-bg-secondary font-semibold text-text-primary"
+                        : "text-text-secondary hover:bg-bg-main"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: statusColor(ev.status) }}
+                      />
+                      <span className="truncate">{ev.component.name}</span>
+                    </span>
+                    <span className="num-mono shrink-0 text-xs font-semibold text-text-primary">
+                      {ev.remainingPct}%
+                    </span>
+                  </button>
+                );
+              })}
+              {activeItems.length === 0 && (
+                <div className="px-4 py-6 text-center text-xs text-text-muted">
+                  Komponen tidak ditemukan.
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right: Component List + "Pelajari Komponen" Education Card */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-border-studio bg-bg-card p-5 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-border-studio pb-2.5">
-            <h2 className="text-sm font-bold text-text-primary">
-              {activeMeta.label}
-            </h2>
-            <span className="num-mono text-xs font-semibold text-text-muted">
-              {activeItems.length} komponen
-            </span>
-          </div>
-
-          {/* Component Selector Pills inside Zone */}
-          <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
-            {activeItems.map((ev) => {
-              const isFocused = focusedEval?.component.id === ev.component.id;
-              return (
-                <button
-                  key={ev.component.id}
-                  type="button"
-                  onClick={() => setFocusedComponentId(ev.component.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    isFocused
-                      ? "border-accent bg-accent/10 text-accent"
-                      : "border-border-studio bg-bg-main text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: statusColor(ev.status) }}
-                  />
-                  <span>{ev.component.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Focused Component Status & Pelajari Komponen Card */}
-          {focusedEval && knowledge && (
-            <div className="space-y-3 rounded-xl border border-border-studio bg-bg-main p-4">
-              <div className="flex items-start justify-between gap-2">
+        {/* Right Column: Single Clean Component Detail Card (Zero Box-in-Box) */}
+        <div className="lg:col-span-7">
+          {focusedEval && knowledge ? (
+            <div className="rounded-2xl border border-border-studio bg-bg-card p-5 sm:p-6">
+              {/* Header */}
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm font-bold text-text-primary">
+                  <h2 className="editorial-heading text-lg font-bold text-text-primary">
                     {focusedEval.component.name}
-                  </div>
-                  <div className="num-mono mt-0.5 text-xs text-text-secondary">
+                  </h2>
+                  <div className="num-mono mt-1 text-xs text-text-secondary">
                     {focusedEval.kmRemaining <= 0
                       ? `Terlewat ${formatNumber(
                           Math.abs(focusedEval.kmRemaining)
                         )} km`
                       : `Sisa ${formatNumber(focusedEval.kmRemaining)} km`}{" "}
-                    · Est. {formatDateID(focusedEval.nextServiceDate)}
+                    · Perkiraan {formatDateID(focusedEval.nextServiceDate)}
                   </div>
                 </div>
-                <StatusBadge status={focusedEval.status} />
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={focusedEval.status} />
+                  <button
+                    type="button"
+                    onClick={() => onQuickService(focusedEval.component.id)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-semibold text-white transition-colors hover:bg-accent-hover"
+                  >
+                    <Wrench className="h-3.5 w-3.5" />
+                    <span>Catat Ganti</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
+              {/* Progress Bar */}
+              <div className="mt-4 flex items-center gap-3">
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-bg-secondary">
                   <div
                     className={`h-full rounded-full ${getStatusBarColor(
                       focusedEval.status
                     )}`}
                     style={{
-                      width: `${Math.max(5, focusedEval.remainingPct)}%`,
+                      width: `${Math.max(4, focusedEval.remainingPct)}%`,
                     }}
                   />
                 </div>
@@ -373,147 +421,134 @@ export function AnatomyExplorer({
                 </span>
               </div>
 
-              {/* Pelajari Komponen */}
-              <div className="space-y-2 border-t border-border-studio pt-3 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-accent">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  <span>Pelajari Komponen</span>
-                </div>
-                <div>
-                  <span className="font-semibold text-text-primary">
-                    Fungsi:{" "}
+              {/* Inspection Facts (Clean Horizontal Dividers) */}
+              <div className="mt-5 divide-y divide-border-studio border-t border-border-studio">
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                  <span className="w-28 shrink-0 text-xs font-medium text-text-muted">
+                    Fungsi
                   </span>
-                  <span className="text-text-secondary">
+                  <span className="text-sm leading-relaxed text-text-primary">
                     {knowledge.mainFunction}
                   </span>
                 </div>
-                <div>
-                  <span className="font-semibold text-text-primary">
-                    Cek Fisik:{" "}
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                  <span className="w-28 shrink-0 text-xs font-medium text-text-muted">
+                    Cek Fisik
                   </span>
-                  <span className="text-text-secondary">
+                  <span className="text-sm leading-relaxed text-text-primary">
                     {knowledge.physicalCheck}
                   </span>
                 </div>
-                <div>
-                  <span className="font-semibold text-text-primary">
-                    Gejala Aus:{" "}
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                  <span className="w-28 shrink-0 text-xs font-medium text-text-muted">
+                    Gejala Aus
                   </span>
-                  <span className="text-text-secondary">
+                  <span className="text-sm leading-relaxed text-text-primary">
                     {knowledge.wearSymptoms}
                   </span>
                 </div>
-                <div>
-                  <span className="font-semibold text-text-primary">
-                    Tips Pabrikan:{" "}
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                  <span className="w-28 shrink-0 text-xs font-medium text-text-muted">
+                    Catatan Teknis
                   </span>
-                  <span className="text-text-secondary">
+                  <span className="text-sm leading-relaxed text-text-primary">
                     {knowledge.oemTips}
                   </span>
                 </div>
+              </div>
 
-                {/* Rekomendasi Merek OEM & Aftermarket */}
-                <div className="space-y-1.5 rounded-xl border border-border-studio bg-bg-main p-2.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                    Rekomendasi Merek
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="rounded bg-[#0F766E]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#0F766E]">
-                      OEM
-                    </span>
-                    <span className="text-[11px] font-medium text-text-primary">
-                      {knowledge.recommendedBrands.oem.join(", ")}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="rounded bg-[#D97706]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#B45309] dark:text-[#FBBF24]">
-                      Harian
-                    </span>
-                    <span className="text-[11px] text-text-secondary">
-                      {knowledge.recommendedBrands.aftermarketDaily.join(", ")}
+              {/* Single Unified Recommendation Block */}
+              {isOilComponentFocused ? (
+                <div className="border-t border-border-studio pt-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                      Rekomendasi Oli · {oilRec.title}
+                    </h3>
+                    <span className="num-mono text-xs font-semibold text-accent">
+                      {oilRec.sae} · {oilRec.capacity} · {oilRec.jaso} · Min.{" "}
+                      {oilRec.apiMin}
                     </span>
                   </div>
-                  {knowledge.recommendedBrands.performanceOrTouring && (
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="rounded bg-bg-card px-1.5 py-0.5 text-[10px] font-bold text-text-primary border border-border-studio">
-                        Touring / Performa
+                  <div className="divide-y divide-border-studio border-t border-border-studio">
+                    <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                        OEM
                       </span>
-                      <span className="text-[11px] text-text-secondary">
-                        {knowledge.recommendedBrands.performanceOrTouring.join(
+                      <span className="text-sm text-text-primary">
+                        {oilRec.tiers.oem.products.join(", ")}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                        Semi-Sintetis
+                      </span>
+                      <span className="text-sm text-text-primary">
+                        {oilRec.tiers.dailySemiSynth.products.join(", ")}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                        Full Sintetis
+                      </span>
+                      <span className="text-sm text-text-primary">
+                        {oilRec.tiers.fullSynthEster.products.join(", ")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="border-t border-border-studio pt-4">
+                  <div className="pb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                    Rekomendasi Merek Suku Cadang
+                  </div>
+                  <div className="divide-y divide-border-studio border-t border-border-studio">
+                    <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                        OEM
+                      </span>
+                      <span className="text-sm text-text-primary">
+                        {knowledge.recommendedBrands.oem.join(", ")}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+                      <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                        Harian
+                      </span>
+                      <span className="text-sm text-text-primary">
+                        {knowledge.recommendedBrands.aftermarketDaily.join(
                           ", "
                         )}
                       </span>
                     </div>
-                  )}
-                </div>
-
-                {/* Rekomendasi Oli Spesifik Mesin Motor */}
-                {isOilComponentFocused && (
-                  <div className="space-y-2 rounded-xl border border-[#0F766E]/30 bg-[#0F766E]/5 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-[#0F766E]">
-                        Rekomendasi Oli · {oilRec.title}
-                      </span>
-                      <span className="num-mono rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-bold text-white">
-                        {oilRec.sae} · {oilRec.capacity}
-                      </span>
-                    </div>
-                    <div className="num-mono flex flex-wrap gap-1.5 text-[10px] font-semibold text-text-secondary">
-                      <span className="rounded bg-bg-card px-1.5 py-0.5 border border-border-studio">
-                        {oilRec.jaso}
-                      </span>
-                      <span className="rounded bg-bg-card px-1.5 py-0.5 border border-border-studio">
-                        Min. {oilRec.apiMin}
-                      </span>
-                    </div>
-                    <div className="space-y-1 text-[11px]">
-                      <div>
-                        <span className="font-bold text-text-primary">
-                          OEM:{" "}
+                    {knowledge.recommendedBrands.performanceOrTouring && (
+                      <div className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4">
+                        <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                          Touring
                         </span>
-                        <span className="text-text-secondary">
-                          {oilRec.tiers.oem.products.join(", ")}
+                        <span className="text-sm text-text-primary">
+                          {knowledge.recommendedBrands.performanceOrTouring.join(
+                            ", "
+                          )}
                         </span>
                       </div>
-                      <div>
-                        <span className="font-bold text-text-primary">
-                          Harian Semi-Synth:{" "}
-                        </span>
-                        <span className="text-text-secondary">
-                          {oilRec.tiers.dailySemiSynth.products.join(", ")}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="font-bold text-text-primary">
-                          Full Synth / Ester:{" "}
-                        </span>
-                        <span className="text-text-secondary">
-                          {oilRec.tiers.fullSynthEster.products.join(", ")}
-                        </span>
-                      </div>
-                    </div>
+                    )}
                   </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-2 border-t border-border-studio pt-3">
-                <div className="flex flex-col">
-                  <span className="num-mono text-xs font-semibold text-text-secondary">
-                    Est. {formatRupiah(focusedEval.component.estimatedCost)}
-                  </span>
-                  <span className="num-mono text-[10px] text-text-muted">
-                    Pasaran: {knowledge.estimatedCostRange}
-                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onQuickService(focusedEval.component.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover"
-                >
-                  <Wrench className="h-3.5 w-3.5" />
-                  Catat Ganti
-                </button>
+              )}
+
+              {/* Footer */}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border-studio pt-4 text-xs">
+                <span className="num-mono font-semibold text-text-primary">
+                  Perkiraan Biaya {formatRupiah(focusedEval.component.estimatedCost)}
+                </span>
+                <span className="num-mono text-text-muted">
+                  Pasaran: {knowledge.estimatedCostRange}
+                </span>
               </div>
+            </div>
+          ) : (
+            <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-border-studio bg-bg-card p-6 text-xs text-text-muted">
+              Pilih zona atau komponen untuk melihat detail inspeksi.
             </div>
           )}
         </div>

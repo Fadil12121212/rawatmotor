@@ -315,7 +315,7 @@ export function WorkshopHandoffModal({
                   </span>
                   <span className="text-text-secondary">
                     OEM: {oilRec.tiers.oem.products[0]} · Harian:{" "}
-                    {oilRec.tiers.dailySemiSynth.products[0]} · Full Synth:{" "}
+                    {oilRec.tiers.dailySemiSynth.products[0]} · Full Sintetis:{" "}
                     {oilRec.tiers.fullSynthEster.products[0]}
                   </span>
                 </div>
@@ -330,16 +330,30 @@ export function WorkshopHandoffModal({
                 Centang Komponen yang Diganti ({checkedIds.length} dipilih)
               </h3>
               <span className="num-mono text-xs font-bold text-accent">
-                Est. Total: {formatRupiah(selectedTotal)}
+                Perkiraan Total: {formatRupiah(selectedTotal)}
               </span>
             </div>
 
             <div className="divide-y divide-border-studio rounded-xl border border-border-studio bg-bg-main">
               {worstFirst.map((ev) => {
                 const checked = checkedIds.includes(ev.component.id);
+                const isOilItem =
+                  ev.component.name.toLowerCase().includes("oli mesin") ||
+                  ev.component.name.toLowerCase().includes("oli samping") ||
+                  ev.component.name.toLowerCase().includes("oli reducer");
                 const brands = getComponentKnowledge(
-                  ev.component.name
+                  ev.component.name,
+                  vehicle.name
                 ).recommendedBrands;
+                const brandText = isOilItem
+                  ? `${oilRec.tiers.oem.products[0]} · ${oilRec.tiers.dailySemiSynth.products[0]} · ${oilRec.tiers.fullSynthEster.products[0]}`
+                  : [
+                      brands.oem[0],
+                      brands.aftermarketDaily[0],
+                      brands.performanceOrTouring?.[0],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
                 const needsAttention =
                   ev.status !== "Aman" || checked;
                 return (
@@ -374,13 +388,7 @@ export function WorkshopHandoffModal({
                             <span className="font-semibold text-accent">
                               Opsi Merek:{" "}
                             </span>
-                            {brands.oem[0]}
-                            {brands.aftermarketDaily[0]
-                              ? ` · ${brands.aftermarketDaily[0]}`
-                              : ""}
-                            {brands.performanceOrTouring?.[0]
-                              ? ` · ${brands.performanceOrTouring[0]}`
-                              : ""}
+                            {brandText}
                           </div>
                         )}
                       </div>

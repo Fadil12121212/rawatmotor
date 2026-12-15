@@ -142,7 +142,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   // Bahan Bakar, Intake & Pengapian
   {
     key: "busi",
-    name: "Busi (Standar / Iridium)",
+    name: "Busi",
     category: "Kelistrikan",
     intervalKm: 8000,
     intervalMonths: 8,
@@ -256,7 +256,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   },
   {
     key: "vbelt",
-    name: "V-Belt (Drive Belt)",
+    name: "V-Belt",
     category: "CVT & Penggerak",
     intervalKm: 24000,
     intervalMonths: 24,
@@ -272,7 +272,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   },
   {
     key: "filter-bensin",
-    name: "Filter Bensin (Fuel Strainer)",
+    name: "Filter Bensin",
     category: "Mesin & Pelumas",
     intervalKm: 24000,
     intervalMonths: 24,
@@ -288,7 +288,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   },
   {
     key: "komstir",
-    name: "Komstir (Steering Bearing)",
+    name: "Komstir",
     category: "Pengereman & Ban",
     intervalKm: 25000,
     intervalMonths: 24,
@@ -360,7 +360,7 @@ const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
   },
   {
     key: "piringan-cakram",
-    name: "Piringan Cakram (Disc Rotor)",
+    name: "Piringan Cakram",
     category: "Pengereman & Ban",
     intervalKm: 36000,
     intervalMonths: 36,
@@ -427,7 +427,7 @@ function buildMaticEuropePresets(options?: PresetOptions): ComponentPresetItem[]
     if (item.key === "vbelt") {
       return {
         ...item,
-        name: "V-Belt (Drive Belt)",
+        name: "V-Belt",
         intervalKm: 20000,
         intervalMonths: 24,
         estimatedCost: 420000,
@@ -467,7 +467,7 @@ function buildManualFourStrokePresets(
     },
     {
       key: "busi",
-      name: "Busi (Standar / Iridium)",
+      name: "Busi",
       category: "Kelistrikan",
       intervalKm: 8000,
       intervalMonths: 8,
@@ -587,7 +587,7 @@ function buildManualFourStrokePresets(
     },
     {
       key: "filter-bensin",
-      name: "Filter Bensin (Fuel Strainer)",
+      name: "Filter Bensin",
       category: "Mesin & Pelumas",
       intervalKm: 24000,
       intervalMonths: 24,
@@ -603,7 +603,7 @@ function buildManualFourStrokePresets(
     },
     {
       key: "komstir",
-      name: "Komstir (Steering Bearing)",
+      name: "Komstir",
       category: "Pengereman & Ban",
       intervalKm: 25000,
       intervalMonths: 24,
@@ -659,7 +659,7 @@ function buildManualFourStrokePresets(
     },
     {
       key: "piringan-cakram",
-      name: "Piringan Cakram (Disc Rotor)",
+      name: "Piringan Cakram",
       category: "Pengereman & Ban",
       intervalKm: 36000,
       intervalMonths: 36,
@@ -713,7 +713,7 @@ function buildTwoStrokePresets(options?: PresetOptions): ComponentPresetItem[] {
     },
     {
       key: "busi-2t",
-      name: "Busi 2T (Standar / Iridium)",
+      name: "Busi 2T",
       category: "Kelistrikan",
       intervalKm: 6000,
       intervalMonths: 6,
@@ -833,7 +833,7 @@ function buildTwoStrokePresets(options?: PresetOptions): ComponentPresetItem[] {
     },
     {
       key: "komstir",
-      name: "Komstir (Steering Bearing)",
+      name: "Komstir",
       category: "Pengereman & Ban",
       intervalKm: 25000,
       intervalMonths: 24,
@@ -889,7 +889,7 @@ function buildTwoStrokePresets(options?: PresetOptions): ComponentPresetItem[] {
     },
     {
       key: "piringan-cakram",
-      name: "Piringan Cakram (Disc Rotor)",
+      name: "Piringan Cakram",
       category: "Pengereman & Ban",
       intervalKm: 36000,
       intervalMonths: 36,
@@ -989,7 +989,7 @@ function buildElectricVehiclePresets(
     },
     {
       key: "komstir",
-      name: "Komstir (Steering Bearing)",
+      name: "Komstir",
       category: "Pengereman & Ban",
       intervalKm: 25000,
       intervalMonths: 24,
@@ -1021,7 +1021,7 @@ function buildElectricVehiclePresets(
     },
     {
       key: "piringan-cakram",
-      name: "Piringan Cakram (Disc Rotor)",
+      name: "Piringan Cakram",
       category: "Pengereman & Ban",
       intervalKm: 36000,
       intervalMonths: 36,

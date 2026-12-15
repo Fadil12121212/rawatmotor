@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  Gauge,
   HelpCircle,
   Moon,
   Plus,
+  Receipt,
+  ScanLine,
   SlidersHorizontal,
   Sun,
   Wrench,
@@ -45,10 +48,14 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 
 type MainTab = "garasi" | "anatomi" | "struk";
 
-const TABS: { id: MainTab; label: string }[] = [
-  { id: "garasi", label: "Garasi" },
-  { id: "anatomi", label: "Anatomi" },
-  { id: "struk", label: "Struk" },
+const TABS: {
+  id: MainTab;
+  label: string;
+  icon: typeof Gauge;
+}[] = [
+  { id: "garasi", label: "Garasi", icon: Gauge },
+  { id: "anatomi", label: "Anatomi", icon: ScanLine },
+  { id: "struk", label: "Struk", icon: Receipt },
 ];
 
 export function RawatMotorApp() {
@@ -368,17 +375,16 @@ export function RawatMotorApp() {
 
   return (
     <div className="min-h-screen bg-bg-main text-text-primary">
-      {/* Top Navbar (64px) — 3 Clean Zones */}
+      {/* Top Navbar: Desktop (60px) & Mobile (56px) */}
       <header className="sticky top-0 z-40 border-b border-border-studio bg-bg-card/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Left: BrandLogo */}
+        {/* Desktop Header */}
+        <div className="mx-auto hidden h-[60px] max-w-6xl items-center justify-between gap-3 px-6 md:flex">
           <div className="flex shrink-0 items-center">
             <BrandLogo />
           </div>
 
-          {/* Center: Segmented Pill Control (Desktop) */}
           <nav
-            className="hidden shrink-0 rounded-full border border-border-studio bg-bg-main p-1 md:flex"
+            className="flex shrink-0 rounded-full border border-border-studio bg-bg-main p-1"
             aria-label="Navigasi utama"
           >
             {TABS.map((tab) => {
@@ -400,7 +406,6 @@ export function RawatMotorApp() {
             })}
           </nav>
 
-          {/* Right: Mode Bengkel + Circular Icon Buttons (?, Download, Theme) */}
           <div className="flex shrink-0 items-center gap-2">
             {activeVehicle && (
               <button
@@ -418,7 +423,7 @@ export function RawatMotorApp() {
               onClick={() => setIntervalGuideOpen(true)}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary transition-colors hover:border-accent hover:text-text-primary"
               aria-label="Panduan Interval"
-              title="Panduan Interval"
+              title="Panduan Dunia Motor"
             >
               <HelpCircle className="h-4 w-4" />
             </button>
@@ -440,37 +445,57 @@ export function RawatMotorApp() {
             </button>
           </div>
         </div>
+
+        {/* Mobile Header (56px) */}
+        <div className="flex h-14 items-center justify-between gap-2 px-4 md:hidden">
+          <div className="flex shrink-0 items-center">
+            <BrandLogo />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {activeVehicle && (
+              <button
+                type="button"
+                onClick={() => setWorkshopHandoffOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0F766E] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#115E59]"
+              >
+                <Wrench className="h-3.5 w-3.5 shrink-0" />
+                <span>Bengkel</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIntervalGuideOpen(true)}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary"
+              aria-label="Panduan Dunia Motor"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary"
+              aria-label="Ubah tema"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-4 sm:px-6">
-        {/* Mobile Segmented Pill Control */}
-        <nav
-          className="grid grid-cols-3 rounded-full border border-border-studio bg-bg-card p-1 md:hidden"
-          aria-label="Navigasi tab mobile"
-        >
-          {TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full py-1.5 text-xs font-semibold transition-colors ${
-                  active ? "bg-[#0F766E] text-white" : "text-text-secondary"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-4 pb-24 sm:px-6 md:pb-8">
         {/* Compact Sub-Header: Vehicle Switcher + Demo Mode Chip */}
         {(store.vehicles.length > 0 || store.hasSampleData) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             {store.vehicles.length > 0 && activeVehicle ? (
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <select
                   value={activeVehicle.id}
                   onChange={(e) =>
@@ -480,7 +505,7 @@ export function RawatMotorApp() {
                     }))
                   }
                   aria-label="Pilih motor aktif"
-                  className="max-w-[220px] truncate rounded-full border border-border-studio bg-bg-card px-3.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent"
+                  className="max-w-[180px] truncate rounded-full border border-border-studio bg-bg-card px-3.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent sm:max-w-[240px]"
                 >
                   {store.vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -659,6 +684,32 @@ export function RawatMotorApp() {
           onDeletePhoto={handleDeletePhoto}
         />
       )}
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Navigasi bawah mobile"
+        className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-3 border-t border-border-studio bg-bg-card/95 backdrop-blur-md md:hidden"
+      >
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-1 transition-colors ${
+                active ? "text-[#0F766E]" : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.25 : 1.75} />
+              <span className="text-[11px] font-semibold leading-none">
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

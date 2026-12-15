@@ -13,7 +13,85 @@ export interface ComponentKnowledge {
   recommendedBrands: RecommendedBrands;
 }
 
-export function getComponentKnowledge(name: string): ComponentKnowledge {
+function detectOemLabel(vehicleBrandOrName?: string): string | null {
+  if (!vehicleBrandOrName) return null;
+  const lower = vehicleBrandOrName.toLowerCase();
+  if (
+    lower.includes("honda") ||
+    lower.includes("beat") ||
+    lower.includes("vario") ||
+    lower.includes("pcx") ||
+    lower.includes("adv") ||
+    lower.includes("scoopy") ||
+    lower.includes("stylo") ||
+    lower.includes("supra") ||
+    lower.includes("cbr") ||
+    lower.includes("cb150") ||
+    lower.includes("crf")
+  ) {
+    return "AHM (Resmi Honda)";
+  }
+  if (
+    lower.includes("yamaha") ||
+    lower.includes("nmax") ||
+    lower.includes("aerox") ||
+    lower.includes("lexi") ||
+    lower.includes("xmax") ||
+    lower.includes("fazzio") ||
+    lower.includes("filano") ||
+    lower.includes("mio") ||
+    lower.includes("r15") ||
+    lower.includes("vixion") ||
+    lower.includes("xsr") ||
+    lower.includes("wr155") ||
+    lower.includes("jupiter") ||
+    lower.includes("mx king")
+  ) {
+    return "YGP (Resmi Yamaha)";
+  }
+  if (
+    lower.includes("suzuki") ||
+    lower.includes("satria") ||
+    lower.includes("gsx") ||
+    lower.includes("nex") ||
+    lower.includes("burgman")
+  ) {
+    return "SGP (Resmi Suzuki)";
+  }
+  if (
+    lower.includes("kawasaki") ||
+    lower.includes("ninja") ||
+    lower.includes("klx") ||
+    lower.includes("w175") ||
+    lower.includes("d-tracker")
+  ) {
+    return "KGP (Resmi Kawasaki)";
+  }
+  if (lower.includes("vespa") || lower.includes("piaggio")) {
+    return "Piaggio / Vespa Original";
+  }
+  return null;
+}
+
+export function getComponentKnowledge(
+  name: string,
+  vehicleBrandOrName?: string
+): ComponentKnowledge {
+  const result = lookupComponentKnowledge(name);
+  const oemLabel = detectOemLabel(vehicleBrandOrName);
+  if (!oemLabel) return result;
+  return {
+    ...result,
+    recommendedBrands: {
+      ...result.recommendedBrands,
+      oem: result.recommendedBrands.oem.map((b) =>
+        b.includes("AHM / YGP") ? oemLabel : b
+      ),
+    },
+  };
+}
+
+function lookupComponentKnowledge(name: string): ComponentKnowledge {
   const lower = name.toLowerCase();
 
   // 1. Pelumas & Cairan

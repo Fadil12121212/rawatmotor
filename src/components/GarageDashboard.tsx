@@ -216,7 +216,9 @@ export function GarageDashboard({
     const nearest = candidates[0];
     const isSim = nearest.type === "sim";
 
-    let badgeLabel = isSim ? `SIM C · ${nearest.days} hr` : `STNK · ${nearest.days} hr`;
+    let badgeLabel = isSim
+      ? `SIM C · ${nearest.days} hari`
+      : `STNK · ${nearest.days} hari`;
     let badgeClass =
       "border-[#059669]/30 bg-[#059669]/10 text-[#059669] dark:text-[#34D399]";
 
@@ -226,8 +228,8 @@ export function GarageDashboard({
         "border-[#E11D48]/30 bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185]";
     } else if (nearest.days <= 30) {
       badgeLabel = isSim
-        ? `SIM C ${nearest.days} hr lagi`
-        : `Pajak ${nearest.days} hr lagi`;
+        ? `SIM C ${nearest.days} hari lagi`
+        : `Pajak ${nearest.days} hari lagi`;
       badgeClass =
         "border-[#D97706]/30 bg-[#D97706]/10 text-[#B45309] dark:text-[#FBBF24]";
     } else if (fiveYrDays !== null && fiveYrDays <= 60) {
@@ -545,7 +547,7 @@ export function GarageDashboard({
                     key={d}
                     type="button"
                     onClick={() => handleQuickAdd(d)}
-                    className="num-mono rounded-full bg-bg-secondary px-3 py-1 text-xs font-bold text-text-primary transition-colors hover:bg-accent hover:text-white"
+                    className="num-mono h-10 rounded-full bg-bg-secondary px-4 text-xs font-bold text-text-primary transition-colors hover:bg-accent hover:text-white"
                   >
                     +{d}
                   </button>

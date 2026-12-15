@@ -537,7 +537,7 @@ export function TripShareStudio({
         >
           <canvas
             ref={canvasRef}
-            className="max-h-full max-w-full object-contain"
+            className="h-auto max-h-full max-w-full object-contain"
           />
         </div>
 
