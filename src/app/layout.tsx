@@ -21,6 +21,9 @@ export const metadata: Metadata = {
     "Pantau jadwal ganti oli, rem, CVT, ban, dan pajak STNK untuk 80+ model motor Indonesia. Dilengkapi inspektor anatomi visual, Mode Bengkel, dan sertifikat rawat .PNG offline.",
   applicationName: "RawatMotor",
   authors: [{ name: "mrfdl" }],
+  verification: {
+    google: "V72WEBvgsE72vxEI-qSNPVPgTMXHbUHPkOqnq03aTCY",
+  },
   openGraph: {
     type: "website",
     locale: "id_ID",
