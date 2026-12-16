@@ -10,6 +10,7 @@ import {
   CERTIFICATE_DISCLAIMER,
   CERTIFICATE_FOOTER_LEFT,
   CERTIFICATE_FOOTER_RIGHT,
+  DEMO_WATERMARK_LABEL,
   formatWorkshopServiceTag,
 } from "@/lib/certificateText";
 import { getPaintSwatch } from "@/lib/presets";
@@ -68,7 +69,7 @@ export async function ensureCanvasFontsLoaded(): Promise<{
       document.fonts.load(`800 44px ${fonts.sans}`),
       document.fonts.load(`600 20px ${fonts.mono}`),
       document.fonts.load(`700 24px ${fonts.mono}`),
-      document.fonts.load(`800 44px ${fonts.mono}`),
+      document.fonts.load(`700 44px ${fonts.mono}`),
     ]);
   } catch {
     // Fallback gracefully if FontFaceSet.load is unavailable
@@ -157,7 +158,8 @@ export async function renderShareCardCanvas(
   vehicle: Vehicle,
   trip: TripLog,
   evaluations: ComponentEvaluation[],
-  bikePhotoDataUrl?: string | null
+  bikePhotoDataUrl?: string | null,
+  isDemoMode = false
 ): Promise<void> {
   const { sans, mono } = await ensureCanvasFontsLoaded();
   const ctx = canvas.getContext("2d");
@@ -337,6 +339,16 @@ export async function renderShareCardCanvas(
     ctx.font = `800 26px ${sans}`;
     ctx.fillText("RAWATMOTOR", cardX + 48, cardY + 114);
 
+    if (isDemoMode) {
+      ctx.font = `700 16px ${mono}`;
+      ctx.fillStyle = "#D97706";
+      ctx.fillText(
+        DEMO_WATERMARK_LABEL,
+        cardX + 48,
+        cardY + 140
+      );
+    }
+
     if (photoImg) {
       const thumbSize = 156;
       const tx = cardX + cardW - 48 - thumbSize;
@@ -445,6 +457,14 @@ export async function renderShareCardCanvas(
     ctx.font = `800 26px ${sans}`;
     ctx.fillText("RAWATMOTOR · TRIP STICKER", sx + 48, sy + 74);
 
+    if (isDemoMode) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#FBBF24";
+      ctx.font = `700 15px ${mono}`;
+      ctx.fillText(DEMO_WATERMARK_LABEL, sx + sw - 48, sy + 72);
+      ctx.textAlign = "left";
+    }
+
     ctx.fillStyle = "#A1A1AA";
     ctx.font = `600 22px ${sans}`;
     const subRes = drawWrappedText(
@@ -459,7 +479,7 @@ export async function renderShareCardCanvas(
 
     const distY = Math.max(sy + 266, subRes.nextY + 94);
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `800 92px ${mono}`;
+    ctx.font = `700 92px ${mono}`;
     ctx.fillText(`${formatNumber(trip.distanceKm, 1)} KM`, sx + 48, distY);
 
     ctx.fillStyle = "#34D399";
@@ -553,7 +573,7 @@ export async function renderShareCardCanvas(
 
     ctx.textAlign = "left";
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = `800 124px ${mono}`;
+    ctx.font = `700 124px ${mono}`;
     ctx.fillText(`${formatNumber(trip.distanceKm, 1)} KM`, 72, 490);
 
     ctx.font = `800 40px ${sans}`;
@@ -579,7 +599,17 @@ export async function renderShareCardCanvas(
     );
 
     ctx.font = `700 24px ${mono}`;
-    ctx.fillText("RAWATMOTOR · MRFDL", 72, metaRes.nextY + 28);
+    drawWrappedText(
+      ctx,
+      isDemoMode
+        ? `RAWATMOTOR · MRFDL · ${DEMO_WATERMARK_LABEL}`
+        : "RAWATMOTOR · MRFDL",
+      72,
+      metaRes.nextY + 28,
+      width - 144,
+      30,
+      2
+    );
     ctx.shadowBlur = 0;
     return;
   }
@@ -609,7 +639,7 @@ export async function renderShareCardCanvas(
 
     // Header
     ctx.fillStyle = "#0F766E";
-    ctx.font = `800 22px ${mono}`;
+    ctx.font = `700 22px ${mono}`;
     ctx.textAlign = "left";
     ctx.fillText("RAWATMOTOR · SERTIFIKAT RIWAYAT RAWAT", cx + 48, cy + 72);
 
@@ -621,6 +651,13 @@ export async function renderShareCardCanvas(
       cx + cw - 48,
       cy + 72
     );
+
+    if (isDemoMode) {
+      ctx.fillStyle = "#D97706";
+      ctx.font = `700 14px ${mono}`;
+      ctx.textAlign = "left";
+      ctx.fillText(DEMO_WATERMARK_LABEL, cx + 48, cy + 92);
+    }
 
     ctx.strokeStyle = "#ECEAE3";
     ctx.lineWidth = 2;
@@ -707,7 +744,7 @@ export async function renderShareCardCanvas(
     ctx.fillText("ODOMETER TERAKHIR", infoX, odoLabelY);
 
     ctx.fillStyle = "#18181B";
-    ctx.font = `800 40px ${mono}`;
+    ctx.font = `700 40px ${mono}`;
     ctx.fillText(
       `${formatNumber(vehicle.currentOdometer)} km`,
       infoX,
@@ -1057,7 +1094,7 @@ export async function renderShareCardCanvas(
 
   ctx.textAlign = "center";
   ctx.fillStyle = inkPrimary;
-  ctx.font = `800 42px ${mono}`;
+  ctx.font = `700 42px ${mono}`;
   ctx.fillText("RAWATMOTOR", width / 2 + 22, ry + 86);
 
   ctx.fillStyle = inkMuted;
@@ -1128,11 +1165,18 @@ export async function renderShareCardCanvas(
 
   ctx.textAlign = "left";
   ctx.fillStyle = inkPrimary;
-  ctx.font = `800 30px ${mono}`;
+  ctx.font = `700 30px ${mono}`;
   ctx.fillText("TOTAL KEAUSAN", rx + 48, footY + 62);
 
   ctx.textAlign = "right";
   ctx.fillText(`-${totalWearPct.toFixed(1)}%`, rx + rw - 48, footY + 62);
+
+  if (isDemoMode) {
+    ctx.textAlign = "center";
+    ctx.fillStyle = isTransparent ? "#FBBF24" : "#D97706";
+    ctx.font = `700 18px ${mono}`;
+    ctx.fillText(DEMO_WATERMARK_LABEL, width / 2, ry + rh - 86);
+  }
 
   ctx.textAlign = "center";
   ctx.fillStyle = inkMuted;
@@ -1146,7 +1190,8 @@ export async function downloadShareCardPNG(
   vehicle: Vehicle,
   trip: TripLog,
   evaluations: ComponentEvaluation[],
-  bikePhotoDataUrl?: string | null
+  bikePhotoDataUrl?: string | null,
+  isDemoMode = false
 ): Promise<void> {
   const canvas = document.createElement("canvas");
   await renderShareCardCanvas(
@@ -1155,7 +1200,8 @@ export async function downloadShareCardPNG(
     vehicle,
     trip,
     evaluations,
-    bikePhotoDataUrl
+    bikePhotoDataUrl,
+    isDemoMode
   );
   const link = document.createElement("a");
   const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -1204,7 +1250,8 @@ export async function shareShareCardPNG(
   vehicle: Vehicle,
   trip: TripLog,
   evaluations: ComponentEvaluation[],
-  bikePhotoDataUrl?: string | null
+  bikePhotoDataUrl?: string | null,
+  isDemoMode = false
 ): Promise<"shared" | "downloaded" | "cancelled"> {
   const canvas = document.createElement("canvas");
   const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -1220,7 +1267,8 @@ export async function shareShareCardPNG(
     vehicle,
     trip,
     evaluations,
-    bikePhotoDataUrl
+    bikePhotoDataUrl,
+    isDemoMode
   );
 
   return shareOrDownloadPng(canvas, filename, title, text);

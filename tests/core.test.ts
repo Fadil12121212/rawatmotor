@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 
 import {
   calculateAdaptiveDailyKm,
@@ -8,6 +9,7 @@ import {
   calculateHealthSummary,
   calculateVehicleTco,
   evaluateComponent,
+  getCriticalBrakeAlerts,
   resolveComponentHasHistory,
 } from "@/lib/calculations";
 import {
@@ -29,11 +31,25 @@ import {
   CERTIFICATE_DISCLAIMER,
   CERTIFICATE_FOOTER_LEFT,
   CERTIFICATE_FOOTER_RIGHT,
+  DEMO_WATERMARK_LABEL,
   formatWorkshopServiceTag,
 } from "@/lib/certificateText";
 import { wrapTextLines } from "@/lib/textWrap";
 import {
+  BACKUP_FASE4_KEY,
+  DEMO_STORAGE_KEY,
+  MODE_STORAGE_KEY,
+  SAMPLE_VEHICLE_ID,
+  STORAGE_KEY,
+  createSampleVehicle,
+  getActiveMode,
+  loadDemoStore,
+  loadUserStore,
   parseBackupPayloadText,
+  resetDemoStore,
+  saveDemoStore,
+  saveStoreForTabMode,
+  setActiveMode,
   shouldRemindBackup,
 } from "@/lib/storage";
 import type { RawatMotorStore, Vehicle } from "@/types/rawatmotor";
@@ -709,4 +725,296 @@ test("wrapTextLines wraps words, breaks long single words by char, handles speci
   );
   assert.equal(exactFit2Lines.length, 2);
   assert.equal(exactFit2Lines.join("").includes("…"), false);
+});
+
+function createFakeStorage(initial: Record<string, string> = {}): Storage {
+  const map = new Map<string, string>(Object.entries(initial));
+  return {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(key: string) {
+      return map.has(key) ? map.get(key)! : null;
+    },
+    key(index: number) {
+      return Array.from(map.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      map.delete(key);
+    },
+    setItem(key: string, value: string) {
+      map.set(key, String(value));
+    },
+  };
+}
+
+test("demo vehicle dates scale with todayISO & KM, and cover all 4 statuses without critical brake alert", () => {
+  for (const today of ["2026-06-15", "2026-12-16"]) {
+    const sample = createSampleVehicle(today);
+    const logsAsc = [...sample.serviceLogs].sort(
+      (a, b) => a.odometer - b.odometer
+    );
+    for (let i = 1; i < logsAsc.length; i++) {
+      assert.ok(
+        logsAsc[i].date > logsAsc[i - 1].date,
+        `Expected ascending date for ${logsAsc[i].odometer} km on ${today}`
+      );
+      assert.ok(logsAsc[i].date <= today);
+    }
+
+    const evals = sample.components.map((c) =>
+      evaluateComponent(c, sample.currentOdometer, sample.dailyKmFallback, today, sample)
+    );
+    const statuses = new Set(evals.map((e) => e.status));
+    assert.ok(statuses.has("Aman"));
+    assert.ok(statuses.has("Segera Ganti"));
+    assert.ok(statuses.has("Terlewat"));
+    assert.ok(statuses.has("Belum dicatat"));
+    assert.equal(getCriticalBrakeAlerts(evals).length, 0);
+  }
+});
+
+test("demo mode isolation, legacy store shapes, mixed data, and byte-level preservation of rawatmotor_v2", () => {
+  // 1. Legacy hasSampleData: true -> initial mode is demo, user store is empty
+  const onlySampleRaw = JSON.stringify({
+    version: 2,
+    activeVehicleId: SAMPLE_VEHICLE_ID,
+    hasSampleData: true,
+    lastBackupAt: null,
+    vehicles: [createSampleVehicle("2026-12-01")],
+  });
+  const s1 = createFakeStorage({ [STORAGE_KEY]: onlySampleRaw });
+  assert.equal(getActiveMode(s1), "demo");
+  assert.equal(loadUserStore(s1).vehicles.length, 0);
+
+  // 2. Legacy hasSampleData: false -> initial mode is user, data preserved
+  const realBike = makeVehicle({ id: "user-bike-1", name: "Vario Asli" });
+  const realUserRaw = JSON.stringify({
+    version: 2,
+    activeVehicleId: realBike.id,
+    hasSampleData: false,
+    lastBackupAt: null,
+    vehicles: [realBike],
+  });
+  const s2 = createFakeStorage({ [STORAGE_KEY]: realUserRaw });
+  assert.equal(getActiveMode(s2), "user");
+  assert.equal(loadUserStore(s2).vehicles.length, 1);
+  assert.equal(loadUserStore(s2).vehicles[0].id, "user-bike-1");
+
+  // 3. Legacy missing hasSampleData -> initial mode is user
+  const noFlagRaw = JSON.stringify({
+    version: 2,
+    activeVehicleId: realBike.id,
+    vehicles: [realBike],
+  });
+  const s3 = createFakeStorage({ [STORAGE_KEY]: noFlagRaw });
+  assert.equal(getActiveMode(s3), "user");
+  assert.equal(loadUserStore(s3).vehicles.length, 1);
+
+  // 4. Mixed data (hasSampleData: true + user bike) -> user bike is kept, sample filtered out
+  const mixedRaw = JSON.stringify({
+    version: 2,
+    activeVehicleId: SAMPLE_VEHICLE_ID,
+    hasSampleData: true,
+    vehicles: [createSampleVehicle("2026-12-01"), realBike],
+  });
+  const s4 = createFakeStorage({ [STORAGE_KEY]: mixedRaw });
+  assert.equal(getActiveMode(s4), "user");
+  const mixedUserStore = loadUserStore(s4);
+  assert.equal(mixedUserStore.vehicles.length, 1);
+  assert.equal(mixedUserStore.vehicles[0].id, "user-bike-1");
+
+  // 5. Switching modes, modifying demo, and resetting demo NEVER alter rawatmotor_v2 bytes
+  setActiveMode("demo", s2);
+  const demoStore = loadDemoStore("2026-12-16", s2);
+  demoStore.vehicles[0].currentOdometer += 250;
+  saveDemoStore(demoStore, s2);
+  resetDemoStore("2026-12-16", s2);
+  setActiveMode("user", s2);
+
+  assert.equal(s2.getItem(STORAGE_KEY), realUserRaw);
+  assert.equal(s2.getItem(BACKUP_FASE4_KEY), realUserRaw);
+  assert.ok(s2.getItem(DEMO_STORAGE_KEY) !== null);
+  assert.equal(s2.getItem(MODE_STORAGE_KEY), "user");
+});
+
+test("DEMO_WATERMARK_LABEL is honest and parseBackupPayloadText rejects demo JSON", () => {
+  assert.equal(DEMO_WATERMARK_LABEL, "CONTOH · DATA DEMO");
+  assert.equal(/verified|terverifikasi/i.test(DEMO_WATERMARK_LABEL), false);
+
+  const demoJson = JSON.stringify({
+    app: "rawatmotor",
+    version: 2,
+    exportedAt: "2026-12-16T00:00:00Z",
+    data: {
+      version: 2,
+      activeVehicleId: SAMPLE_VEHICLE_ID,
+      hasSampleData: true,
+      lastBackupAt: null,
+      vehicles: [createSampleVehicle("2026-12-16")],
+    },
+  });
+  assert.throws(() => parseBackupPayloadText(demoJson), /Mode Demo/i);
+});
+
+test("two tabs with different modes do not overwrite each other and mixed data writes to rawatmotor_v2", () => {
+  const realBike = makeVehicle({ id: "user-bike-tab", name: "Vario Tab" });
+  const userRaw = JSON.stringify({
+    version: 2,
+    activeVehicleId: realBike.id,
+    hasSampleData: false,
+    lastBackupAt: null,
+    vehicles: [realBike],
+  });
+  const s = createFakeStorage({
+    [STORAGE_KEY]: userRaw,
+    [MODE_STORAGE_KEY]: "user",
+  });
+
+  // Tab A is in demo mode, Tab B is in user mode
+  const demoStore = loadDemoStore("2026-12-16", s);
+  demoStore.vehicles[0].currentOdometer = 99999;
+  saveStoreForTabMode("demo", demoStore, s);
+
+  // User store & rawatmotor-mode remain untouched!
+  assert.equal(s.getItem(MODE_STORAGE_KEY), "user");
+  assert.equal(JSON.parse(s.getItem(STORAGE_KEY)!).vehicles[0].id, "user-bike-tab");
+  assert.equal(
+    JSON.parse(s.getItem(DEMO_STORAGE_KEY)!).vehicles[0].currentOdometer,
+    99999
+  );
+
+  // Mixed data saved in user mode stays in rawatmotor_v2 with hasSampleData: false
+  saveStoreForTabMode(
+    "user",
+    {
+      version: 2,
+      activeVehicleId: realBike.id,
+      hasSampleData: true,
+      lastBackupAt: null,
+      vehicles: [realBike],
+    },
+    s
+  );
+  const savedUser = JSON.parse(s.getItem(STORAGE_KEY)!);
+  assert.equal(savedUser.hasSampleData, false);
+  assert.equal(savedUser.vehicles[0].id, "user-bike-tab");
+});
+
+test("public/sw-rules.js handles strategies, ignored requests, and obsolete cache cleanup", () => {
+  const require = createRequire(import.meta.url);
+  const swRules = require("../public/sw-rules.js");
+
+  const origin = "https://rawatmotor-dusky.vercel.app";
+
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/`,
+      origin,
+      mode: "navigate",
+      headers: { accept: "text/html" },
+    }),
+    "network-first-html"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/_next/static/chunks/app.js`,
+      origin,
+      headers: {},
+    }),
+    "cache-first-static"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/_next/static/media/font.woff2`,
+      origin,
+      headers: {},
+    }),
+    "cache-first-static"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/icon-maskable`,
+      origin,
+      headers: {},
+    }),
+    "stale-while-revalidate-image"
+  );
+
+  // Ignored requests
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "POST",
+      url: `${origin}/`,
+      origin,
+      headers: {},
+    }),
+    "ignore"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: "https://example.com/a.js",
+      origin,
+      headers: {},
+    }),
+    "ignore"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/api/health`,
+      origin,
+      headers: {},
+    }),
+    "ignore"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/dev/share-preview`,
+      origin,
+      headers: {},
+    }),
+    "ignore"
+  );
+  assert.equal(
+    swRules.getCacheStrategy({
+      method: "GET",
+      url: `${origin}/?_rsc=abc123`,
+      origin,
+      headers: {},
+    }),
+    "ignore"
+  );
+  for (const hdr of ["RSC", "Next-Router-Prefetch", "Next-Url", "Range"]) {
+    assert.equal(
+      swRules.getCacheStrategy({
+        method: "GET",
+        url: `${origin}/`,
+        origin,
+        headers: { [hdr]: "1" },
+      }),
+      "ignore"
+    );
+  }
+
+  // Only deletes rawatmotor-* keys not in active list
+  const active = [
+    swRules.STATIC_CACHE_NAME,
+    swRules.HTML_CACHE_NAME,
+    swRules.IMAGE_CACHE_NAME,
+  ];
+  const toDelete = swRules.getObsoleteCacheKeys(
+    ["rawatmotor-v1", "rawatmotor-v2", ...active, "other-site-cache"],
+    active
+  );
+  assert.deepEqual(toDelete, ["rawatmotor-v1", "rawatmotor-v2"]);
 });

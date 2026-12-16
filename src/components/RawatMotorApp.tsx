@@ -1,23 +1,33 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Gauge,
   HelpCircle,
   Moon,
   Plus,
   Receipt,
+  RefreshCw,
   ScanLine,
   SlidersHorizontal,
   Sun,
+  WifiOff,
   Wrench,
 } from "lucide-react";
 import {
+  AppMode,
   THEME_KEY,
+  getActiveMode,
+  loadDemoStore,
   loadStore,
-  saveStore,
+  loadUserStore,
+  resetDemoStore,
+  saveStoreForTabMode,
+  saveUserStore,
+  setActiveMode,
   shouldRemindBackup,
 } from "@/lib/storage";
+import { ensureCanvasFontsLoaded } from "@/lib/shareCardCanvas";
 import {
   deleteBikePhoto,
   loadBikePhoto,
@@ -65,8 +75,15 @@ const TABS: {
 
 export function RawatMotorApp() {
   const [store, setStore] = useState<RawatMotorStore | null>(null);
+  const [mode, setMode] = useState<AppMode>("demo");
   const [activeTab, setActiveTab] = useState<MainTab>("garasi");
   const [isDark, setIsDark] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [swWaitingWorker, setSwWaitingWorker] = useState<ServiceWorker | null>(
+    null
+  );
+  const userTriggeredUpdateRef = useRef(false);
+  const [demoPhotoNotice, setDemoPhotoNotice] = useState(false);
 
   const [vehicleModalOpen, setVehicleModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -84,22 +101,98 @@ export function RawatMotorApp() {
 
   useEffect(() => {
     const syncFromStorage = () => {
+      const currentMode = getActiveMode();
       const fresh = loadStore();
+      setMode(currentMode);
       setStore(fresh);
       setIsDark(document.documentElement.classList.contains("dark"));
       setBikePhotos({});
+      setDemoPhotoNotice(false);
     };
 
     const frame = window.requestAnimationFrame(syncFromStorage);
     window.addEventListener("rawatmotor-storage-updated", syncFromStorage);
 
+    // Online / offline indicator
+    const syncOnline = () => setIsOnline(navigator.onLine);
+    window.requestAnimationFrame(syncOnline);
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+
+    // Pre-warm canvas fonts at idle when online so offline PNG keeps native typography
+    let idleTimer: number | null = null;
+    if (navigator.onLine) {
+      idleTimer = window.setTimeout(() => {
+        void ensureCanvasFontsLoaded();
+      }, 1200);
+    }
+
+    // Service Worker: ONLY register in production; unregister & clean in dev
+    let onControllerChange: (() => void) | null = null;
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      if (process.env.NODE_ENV === "production") {
+        onControllerChange = () => {
+          if (userTriggeredUpdateRef.current) {
+            window.location.reload();
+          }
+        };
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          onControllerChange
+        );
+
+        navigator.serviceWorker
+          .register("/sw.js")
+          .then((reg) => {
+            if (reg.waiting && navigator.serviceWorker.controller) {
+              setSwWaitingWorker(reg.waiting);
+            }
+            reg.addEventListener("updatefound", () => {
+              const installing = reg.installing;
+              if (!installing) return;
+              installing.addEventListener("statechange", () => {
+                if (
+                  installing.state === "installed" &&
+                  navigator.serviceWorker.controller
+                ) {
+                  setSwWaitingWorker(installing);
+                }
+              });
+            });
+          })
+          .catch(() => {});
+      } else {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => {});
+        if ("caches" in window) {
+          caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys
+                  .filter((k) => k.startsWith("rawatmotor-"))
+                  .map((k) => caches.delete(k))
+              )
+            )
+            .catch(() => {});
+        }
+      }
     }
 
     return () => {
       window.cancelAnimationFrame(frame);
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
       window.removeEventListener("rawatmotor-storage-updated", syncFromStorage);
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+      if ("serviceWorker" in navigator && onControllerChange) {
+        navigator.serviceWorker.removeEventListener(
+          "controllerchange",
+          onControllerChange
+        );
+      }
     };
   }, []);
 
@@ -107,9 +200,53 @@ export function RawatMotorApp() {
     setStore((prev) => {
       if (!prev) return prev;
       const next = updater(prev);
-      saveStore(next);
+      saveStoreForTabMode(mode, next);
       return next;
     });
+  };
+
+  const handleSwitchToUserMode = () => {
+    setActiveMode("user");
+    const userStore = loadUserStore();
+    setMode("user");
+    setStore(userStore);
+    setDemoPhotoNotice(false);
+    if (userStore.vehicles.length === 0) {
+      setEditingVehicle(null);
+      setReplaceSampleOnSave(false);
+      setVehicleModalOpen(true);
+    }
+  };
+
+  const handleSwitchToDemoMode = () => {
+    setActiveMode("demo");
+    const demoStore = loadDemoStore();
+    setMode("demo");
+    setStore(demoStore);
+    setDemoPhotoNotice(false);
+    setActiveTab("garasi");
+  };
+
+  const handleResetDemo = () => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm("Reset data contoh Mode Demo ke kondisi awal?")
+    ) {
+      return;
+    }
+    const freshDemo = resetDemoStore();
+    setMode("demo");
+    setStore(freshDemo);
+    setDemoPhotoNotice(false);
+  };
+
+  const handleOpenPhotoModal = () => {
+    if (mode === "demo") {
+      setDemoPhotoNotice(true);
+      return;
+    }
+    setDemoPhotoNotice(false);
+    setPhotoModalOpen(true);
   };
 
   const toggleTheme = () => {
@@ -262,15 +399,23 @@ export function RawatMotorApp() {
   };
 
   const handleSaveVehicle = (saved: Vehicle) => {
+    if (mode === "demo" && replaceSampleOnSave) {
+      setActiveMode("user");
+      const existingUser = loadUserStore();
+      const nextUser: RawatMotorStore = {
+        ...existingUser,
+        vehicles: [...existingUser.vehicles, saved],
+        activeVehicleId: saved.id,
+        hasSampleData: false,
+      };
+      saveUserStore(nextUser);
+      setMode("user");
+      setStore(nextUser);
+      setReplaceSampleOnSave(false);
+      setActiveTab("garasi");
+      return;
+    }
     updateStore((prev) => {
-      if (replaceSampleOnSave && prev.hasSampleData) {
-        return {
-          ...prev,
-          vehicles: [saved],
-          activeVehicleId: saved.id,
-          hasSampleData: false,
-        };
-      }
       const exists = prev.vehicles.some((v) => v.id === saved.id);
       const vehicles = exists
         ? prev.vehicles.map((v) => (v.id === saved.id ? saved : v))
@@ -279,7 +424,6 @@ export function RawatMotorApp() {
         ...prev,
         vehicles,
         activeVehicleId: saved.id,
-        hasSampleData: exists ? prev.hasSampleData : false,
       };
     });
     setReplaceSampleOnSave(false);
@@ -440,6 +584,19 @@ export function RawatMotorApp() {
     setServiceModalOpen(true);
   };
 
+  const anyModalOpen =
+    vehicleModalOpen ||
+    serviceModalOpen ||
+    workshopHandoffOpen ||
+    intervalGuideOpen ||
+    photoModalOpen;
+
+  const handleApplySwUpdate = () => {
+    if (!swWaitingWorker) return;
+    userTriggeredUpdateRef.current = true;
+    swWaitingWorker.postMessage({ type: "SKIP_WAITING" });
+  };
+
   if (!store) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg-main">
@@ -482,6 +639,12 @@ export function RawatMotorApp() {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
+            {!isOnline && (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D97706]/40 bg-[#D97706]/10 px-3 py-1 text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
+                <WifiOff className="h-3 w-3 shrink-0" />
+                <span>Offline · data tersimpan di perangkat</span>
+              </span>
+            )}
             {activeVehicle && (
               <button
                 type="button"
@@ -528,6 +691,15 @@ export function RawatMotorApp() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {!isOnline && (
+              <span
+                title="Offline · data tersimpan di perangkat"
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#D97706]/40 bg-[#D97706]/10 px-2 text-[10px] font-semibold text-[#B45309] dark:text-[#FBBF24]"
+              >
+                <WifiOff className="h-3 w-3 shrink-0" />
+                <span>Offline</span>
+              </span>
+            )}
             {activeVehicle && (
               <button
                 type="button"
@@ -566,6 +738,21 @@ export function RawatMotorApp() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-4 pb-24 sm:px-6 md:pb-8">
+        {swWaitingWorker && !anyModalOpen && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0F766E]/35 bg-[#0F766E]/10 px-4 py-2 text-xs">
+            <span className="font-semibold text-text-primary">
+              Versi baru tersedia · Muat ulang
+            </span>
+            <button
+              type="button"
+              onClick={handleApplySwUpdate}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#115E59]"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>Muat ulang</span>
+            </button>
+          </div>
+        )}
         {/* Compact Sub-Header: Vehicle Switcher + Demo Mode Chip */}
         {(store.vehicles.length > 0 || store.hasSampleData) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,41 +805,80 @@ export function RawatMotorApp() {
               <div />
             )}
 
-            {store.hasSampleData && (
-              <div className="flex items-center gap-2 rounded-full border border-[#0F766E]/30 bg-[#0F766E]/10 py-1 pl-3 pr-1">
+            {mode === "demo" ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-full border border-[#0F766E]/30 bg-[#0F766E]/10 py-1 pl-3 pr-1">
                 <span className="text-xs font-semibold text-text-primary">
-                  Mode Demo
+                  Ini data contoh
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingVehicle(null);
-                    setReplaceSampleOnSave(true);
-                    setVehicleModalOpen(true);
-                  }}
+                  onClick={handleResetDemo}
+                  className="rounded-full border border-border-studio bg-bg-card px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+                >
+                  Reset Demo
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSwitchToUserMode}
                   className="rounded-full bg-[#0F766E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#115E59]"
                 >
                   Isi Data Motor Saya
                 </button>
               </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSwitchToDemoMode}
+                className="rounded-full border border-border-studio bg-bg-card px-3 py-1.5 text-xs font-semibold text-text-secondary hover:border-accent hover:text-text-primary"
+              >
+                Buka Mode Demo
+              </button>
             )}
           </div>
         )}
 
-        {!activeVehicle ? (
-          <div className="rounded-2xl border border-border-studio bg-bg-card p-12 text-center">
+        {demoPhotoNotice && mode === "demo" && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#D97706]/35 bg-[#D97706]/10 px-4 py-2 text-xs font-medium text-text-primary">
+            <span>
+              Unggah foto dinonaktifkan di Mode Demo. Keluar dari Mode Demo
+              untuk mengunggah foto motor Anda.
+            </span>
             <button
               type="button"
-              onClick={() => {
-                setEditingVehicle(null);
-                setReplaceSampleOnSave(false);
-                setVehicleModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#115E59]"
+              onClick={() => setDemoPhotoNotice(false)}
+              className="shrink-0 font-bold text-text-secondary hover:text-text-primary"
             >
-              <Plus className="h-4 w-4" />
-              Setup Motor 30 Detik
+              Tutup
             </button>
+          </div>
+        )}
+
+        {!activeVehicle ? (
+          <div className="space-y-3 rounded-2xl border border-border-studio bg-bg-card p-10 text-center">
+            <p className="text-sm font-medium text-text-secondary">
+              Belum ada motor tersimpan di perangkat ini.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingVehicle(null);
+                  setReplaceSampleOnSave(false);
+                  setVehicleModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F766E] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#115E59]"
+              >
+                <Plus className="h-4 w-4" />
+                Setup Motor 30 Detik
+              </button>
+              <button
+                type="button"
+                onClick={handleSwitchToDemoMode}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border-studio bg-bg-main px-4 py-2.5 text-xs font-semibold text-text-secondary hover:text-text-primary"
+              >
+                Lihat Mode Demo
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -665,8 +891,8 @@ export function RawatMotorApp() {
                 healthSummary={healthSummary}
                 dailyKm={dailyKm}
                 isAdaptiveFuelDailyKm={isFromFuelLogs}
-                photoDataUrl={activePhotoUrl}
-                onOpenPhotoModal={() => setPhotoModalOpen(true)}
+                photoDataUrl={mode === "demo" ? null : activePhotoUrl}
+                onOpenPhotoModal={handleOpenPhotoModal}
                 onOpenEditVehicle={() => {
                   setEditingVehicle(activeVehicle);
                   setReplaceSampleOnSave(false);
@@ -687,8 +913,8 @@ export function RawatMotorApp() {
               <AnatomyExplorer
                 vehicle={activeVehicle}
                 evaluations={evaluations}
-                photoDataUrl={activePhotoUrl}
-                onOpenPhotoModal={() => setPhotoModalOpen(true)}
+                photoDataUrl={mode === "demo" ? null : activePhotoUrl}
+                onOpenPhotoModal={handleOpenPhotoModal}
                 onSavePinPosition={handleSavePinPosition}
                 onQuickService={openQuickService}
                 onUpdateComponentInterval={handleUpdateComponentInterval}
@@ -701,7 +927,8 @@ export function RawatMotorApp() {
                 vehicle={activeVehicle}
                 allVehicles={store.vehicles}
                 evaluations={evaluations}
-                bikePhotoDataUrl={activePhotoUrl}
+                bikePhotoDataUrl={mode === "demo" ? null : activePhotoUrl}
+                isDemoMode={mode === "demo"}
                 averageKmPerLiter={fuelMetrics.averageKmPerLiter}
                 averageCostPerKm={fuelMetrics.averageCostPerKm}
                 lastBackupAt={store.lastBackupAt}

@@ -62,6 +62,7 @@ interface TripShareStudioProps {
   allVehicles?: Vehicle[];
   evaluations: ComponentEvaluation[];
   bikePhotoDataUrl: string | null;
+  isDemoMode?: boolean;
   averageKmPerLiter: number | null;
   averageCostPerKm: number | null;
   lastBackupAt: string | null;
@@ -78,6 +79,7 @@ export function TripShareStudio({
   allVehicles = [],
   evaluations,
   bikePhotoDataUrl,
+  isDemoMode = false,
   averageKmPerLiter,
   averageCostPerKm,
   lastBackupAt,
@@ -203,10 +205,11 @@ export function TripShareStudio({
         vehicle,
         activeTrip,
         evaluations,
-        bikePhotoDataUrl
+        bikePhotoDataUrl,
+        isDemoMode
       );
     }
-  }, [selectedFormat, vehicle, activeTrip, evaluations, bikePhotoDataUrl]);
+  }, [selectedFormat, vehicle, activeTrip, evaluations, bikePhotoDataUrl, isDemoMode]);
 
   const applyParsedGpx = (text: string) => {
     const parsed = parseGpxText(text);
@@ -1050,7 +1053,7 @@ export function TripShareStudio({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={isExporting || isImporting}
+              disabled={isDemoMode || isExporting || isImporting}
               onClick={handleExportClick}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent disabled:opacity-50"
             >
@@ -1062,7 +1065,7 @@ export function TripShareStudio({
             </button>
             <button
               type="button"
-              disabled={isExporting || isImporting}
+              disabled={isDemoMode || isExporting || isImporting}
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border-studio bg-bg-main py-2 text-xs font-semibold text-text-primary hover:border-accent disabled:opacity-50"
             >
@@ -1077,6 +1080,11 @@ export function TripShareStudio({
               className="hidden"
             />
           </div>
+          {isDemoMode && (
+            <div className="text-center text-[11px] font-medium text-text-muted">
+              Keluar dari Mode Demo dulu untuk ekspor atau impor cadangan .JSON.
+            </div>
+          )}
           {backupStatus && (
             <div
               className={`text-center text-[11px] font-semibold ${
@@ -1135,7 +1143,8 @@ export function TripShareStudio({
                   vehicle,
                   activeTrip,
                   evaluations,
-                  bikePhotoDataUrl
+                  bikePhotoDataUrl,
+                  isDemoMode
                 );
               } finally {
                 setIsSharing(false);
@@ -1150,12 +1159,13 @@ export function TripShareStudio({
           <button
             type="button"
             onClick={() =>
-              downloadShareCardPNG(
+              void downloadShareCardPNG(
                 selectedFormat,
                 vehicle,
                 activeTrip,
                 evaluations,
-                bikePhotoDataUrl
+                bikePhotoDataUrl,
+                isDemoMode
               )
             }
             className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border-studio bg-bg-main px-4 text-xs font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent"

@@ -7,6 +7,8 @@ export const CERTIFICATE_FOOTER_RIGHT =
 export const CERTIFICATE_DISCLAIMER =
   "Data diinput pengguna dan tidak diverifikasi pihak ketiga.";
 
+export const DEMO_WATERMARK_LABEL = "CONTOH · DATA DEMO";
+
 export function formatWorkshopServiceTag(sessionCode: string): string {
   return ` · Dicatat via Mode Bengkel · Kode Sesi #${sessionCode}`;
 }

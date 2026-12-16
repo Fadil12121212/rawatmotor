@@ -135,7 +135,13 @@ const ALL_FORMATS: ShareCardFormat[] = [
   "sertifikat-rawat",
 ];
 
-function FormatPreviewCanvas({ format }: { format: ShareCardFormat }) {
+function FormatPreviewCanvas({
+  format,
+  isDemo = false,
+}: {
+  format: ShareCardFormat;
+  isDemo?: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -154,13 +160,18 @@ function FormatPreviewCanvas({ format }: { format: ShareCardFormat }) {
       format,
       EXTREME_VEHICLE,
       EXTREME_TRIP,
-      evals
+      evals,
+      null,
+      isDemo
     );
-  }, [format]);
+  }, [format, isDemo]);
 
   return (
     <div className="rounded-xl border border-border-studio bg-bg-card p-3">
-      <div className="mb-2 text-xs font-bold text-text-primary">{format}</div>
+      <div className="mb-2 text-xs font-bold text-text-primary">
+        {format}
+        {isDemo ? " (Varian Demo)" : ""}
+      </div>
       <div
         className={`flex justify-center overflow-hidden rounded-lg p-2 ${
           format === "transparent-sticker" ||
@@ -195,6 +206,8 @@ export function DevSharePreviewClient() {
         {ALL_FORMATS.map((fmt) => (
           <FormatPreviewCanvas key={fmt} format={fmt} />
         ))}
+        <FormatPreviewCanvas format="sertifikat-rawat" isDemo />
+        <FormatPreviewCanvas format="transparent-sticker" isDemo />
       </div>
     </main>
   );

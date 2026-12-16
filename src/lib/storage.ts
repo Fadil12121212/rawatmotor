@@ -1,4 +1,8 @@
-import type { RawatMotorBackupPayload, RawatMotorStore, Vehicle } from "@/types/rawatmotor";
+import type {
+  RawatMotorBackupPayload,
+  RawatMotorStore,
+  Vehicle,
+} from "@/types/rawatmotor";
 import { createPresetComponents } from "@/lib/presets";
 import {
   addDaysISO,
@@ -12,125 +16,217 @@ import {
 } from "@/lib/photoStorage";
 
 export const STORAGE_KEY = "rawatmotor_v2";
+export const DEMO_STORAGE_KEY = "rawatmotor-demo";
+export const MODE_STORAGE_KEY = "rawatmotor-mode";
+export const BACKUP_FASE4_KEY = "rawatmotor_v2_backup_fase4";
 export const THEME_KEY = "rawatmotor-theme";
+export const SAMPLE_VEHICLE_ID = "sample-matic-125";
 
-function createSampleVehicle(): Vehicle {
-  const today = getTodayISO();
-  const d75Ago = addDaysISO(today, -75);
-  const d45Ago = addDaysISO(today, -45);
-  const d28Ago = addDaysISO(today, -28);
-  const d18Ago = addDaysISO(today, -18);
-  const d10Ago = addDaysISO(today, -10);
-  const d3Ago = addDaysISO(today, -3);
+export type AppMode = "demo" | "user";
 
-  const components = createPresetComponents("matic-liquid", 14350, today).map(
+function getStorage(customStorage?: Storage): Storage | null {
+  if (customStorage) return customStorage;
+  if (typeof window === "undefined") return null;
+  return window.localStorage;
+}
+
+/**
+ * Menyalin isi mentah rawatmotor_v2 sekali ke rawatmotor_v2_backup_fase4
+ * sebelum penulisan pertama pada versi baru (tidak pernah menimpa cadangan yang sudah ada).
+ */
+export function ensureFase4BackupOnce(customStorage?: Storage): void {
+  const store = getStorage(customStorage);
+  if (!store) return;
+  try {
+    if (store.getItem(BACKUP_FASE4_KEY) !== null) return;
+    const rawUser = store.getItem(STORAGE_KEY);
+    if (rawUser !== null) {
+      store.setItem(BACKUP_FASE4_KEY, rawUser);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Membuat data motor contoh dari satu fungsi murni yang menerima `todayISO`.
+ * Ritme pemakaian demo: ~33 km/hari, odometer 14.350 km.
+ * Urutan tanggal servis naik seiring KM, dan komponen mencakup 4 status
+ * (mayoritas Aman, beberapa Segera Ganti, 1-2 Terlewat non-rem, 2 Belum dicatat).
+ */
+export function createSampleVehicle(todayISO: string = getTodayISO()): Vehicle {
+  // Hitung mundur dari todayISO berdasarkan selisih KM / 33 km/hari
+  const d435Ago = addDaysISO(todayISO, -435); // 0 km
+  const d253Ago = addDaysISO(todayISO, -253); // 6.000 km (~8.350 km lalu / 33)
+  const d192Ago = addDaysISO(todayISO, -192); // 8.000 km (~6.350 km lalu / 33)
+  const d86Ago = addDaysISO(todayISO, -86); // 11.500 km (~2.850 km lalu / 33)
+  const d61Ago = addDaysISO(todayISO, -61); // 12.350 km (~2.000 km lalu / 33, ~2 bln)
+  const d28Ago = addDaysISO(todayISO, -28); // 13.425 km
+  const d18Ago = addDaysISO(todayISO, -18); // 13.840 km
+  const d10Ago = addDaysISO(todayISO, -10); // 14.095 km
+  const d3Ago = addDaysISO(todayISO, -3); // 14.335 km
+
+  const components = createPresetComponents("matic-liquid", 14350, todayISO).map(
     (comp) => {
+      // Segera Ganti (1% - 25% sisa)
       if (comp.name === "Oli Mesin") {
         return {
           ...comp,
-          lastServiceKm: 12150,
-          lastServiceDate: d45Ago,
-        };
-      }
-      if (comp.name === "Oli Gardan / Transmisi") {
-        return {
-          ...comp,
-          lastServiceKm: 8000,
-          lastServiceDate: d75Ago,
+          lastServiceKm: 12350,
+          lastServiceDate: d61Ago,
+          hasServiceHistory: true,
         };
       }
       if (comp.name === "Servis & Bersih Ruang CVT") {
         return {
           ...comp,
           lastServiceKm: 8000,
-          lastServiceDate: d75Ago,
+          lastServiceDate: d192Ago,
+          hasServiceHistory: true,
         };
       }
-      if (comp.name === "Busi Standar") {
+      if (comp.name === "Busi") {
         return {
           ...comp,
           lastServiceKm: 8000,
-          lastServiceDate: d75Ago,
+          lastServiceDate: d192Ago,
+          hasServiceHistory: true,
         };
       }
+
+      // Terlewat (1-2 komponen non-rem agar peringatan rem kritis tidak muncul default)
       if (comp.name === "Filter Udara") {
         return {
           ...comp,
           lastServiceKm: 0,
-          lastServiceDate: addDaysISO(today, -320),
+          lastServiceDate: d435Ago,
+          hasServiceHistory: true,
         };
       }
-      if (comp.name === "Kampas Rem Depan") {
+      if (comp.name === "Oli Gardan") {
         return {
           ...comp,
-          lastServiceKm: 4000,
-          lastServiceDate: addDaysISO(today, -210),
+          lastServiceKm: 6000,
+          lastServiceDate: d253Ago,
+          hasServiceHistory: true,
         };
       }
+
+      // Belum dicatat (2 komponen)
+      if (
+        comp.name === "Filter Bensin" ||
+        comp.name === "Oli Sokbreker Depan"
+      ) {
+        return {
+          ...comp,
+          lastServiceKm: 0,
+          lastServiceDate: "",
+          hasServiceHistory: false,
+        };
+      }
+
+      // Pengereman & mayoritas komponen lain -> Aman (> 25% sisa)
+      if (
+        comp.name === "Kampas Rem Depan" ||
+        comp.name === "Kampas Rem Belakang" ||
+        comp.name === "Ban Depan" ||
+        comp.name === "Ban Belakang"
+      ) {
+        return {
+          ...comp,
+          lastServiceKm: 11500,
+          lastServiceDate: d86Ago,
+          hasServiceHistory: true,
+        };
+      }
+
       if (comp.name === "Air Radiator / Coolant") {
         return {
           ...comp,
-          lastServiceKm: 2000,
-          lastServiceDate: addDaysISO(today, -280),
+          lastServiceKm: 8000,
+          lastServiceDate: d192Ago,
+          hasServiceHistory: true,
         };
       }
+
       return {
         ...comp,
-        lastServiceKm: 0,
-        lastServiceDate: addDaysISO(today, -320),
+        lastServiceKm: 11500,
+        lastServiceDate: d86Ago,
+        hasServiceHistory: true,
       };
     }
   );
 
   return {
-    id: "sample-matic-125",
+    id: SAMPLE_VEHICLE_ID,
     name: "Motor Harian — Matic 125cc",
     plateNumber: "B 4821 RMT",
     vehicleClass: "matic-liquid",
     year: 2023,
     currentOdometer: 14350,
-    dailyKmFallback: 35,
+    dailyKmFallback: 33,
     components,
     serviceLogs: [
       {
         id: "srv-sample-1",
-        date: addDaysISO(today, -140),
+        date: d253Ago,
         odometer: 6000,
         workshop: "AHASS Mandala Motor",
         items: [
           { componentId: "oli", componentName: "Oli Mesin", cost: 65000 },
-          { componentId: "cvt", componentName: "Cek & Bersih CVT", cost: 45000 },
+          { componentId: "gardan", componentName: "Oli Gardan", cost: 25000 },
         ],
-        totalCost: 110000,
-        notes: "Tarikan masih halus, tekanan ban disesuaikan 29/33 psi.",
+        totalCost: 90000,
+        notes: "Servis rutin 6.000 km, tarikan halus.",
       },
       {
         id: "srv-sample-2",
-        date: d75Ago,
+        date: d192Ago,
         odometer: 8000,
         workshop: "Bengkel Terpadu Jaya",
         items: [
           { componentId: "oli", componentName: "Oli Mesin", cost: 65000 },
           {
-            componentId: "gardan",
-            componentName: "Oli Gardan / Transmisi",
-            cost: 25000,
-          },
-          {
             componentId: "cvt",
             componentName: "Servis & Bersih Ruang CVT",
             cost: 60000,
           },
-          { componentId: "busi", componentName: "Busi Standar", cost: 25000 },
+          { componentId: "busi", componentName: "Busi", cost: 25000 },
+          {
+            componentId: "coolant",
+            componentName: "Air Radiator / Coolant",
+            cost: 45000,
+          },
         ],
-        totalCost: 175000,
+        totalCost: 195000,
         notes: "Paket servis berkala 8.000 km. Kampas ganda masih tebal.",
       },
       {
         id: "srv-sample-3",
-        date: d45Ago,
-        odometer: 12150,
+        date: d86Ago,
+        odometer: 11500,
         workshop: "Bengkel Mandiri Jaya",
+        items: [
+          {
+            componentId: "rem-depan",
+            componentName: "Kampas Rem Depan",
+            cost: 65000,
+          },
+          {
+            componentId: "rem-belakang",
+            componentName: "Kampas Rem Belakang",
+            cost: 60000,
+          },
+        ],
+        totalCost: 125000,
+        notes: "Ganti kampas rem depan & belakang, cek tekanan ban 29/33 psi.",
+      },
+      {
+        id: "srv-sample-4",
+        date: d61Ago,
+        odometer: 12350,
+        workshop: "Bengkel Terpadu Jaya",
         items: [
           { componentId: "oli", componentName: "Oli Mesin", cost: 65000 },
         ],
@@ -143,6 +239,7 @@ function createSampleVehicle(): Vehicle {
         id: "fuel-sample-1",
         date: d18Ago,
         odometer: 13840,
+        odometerKm: 13840,
         fuelType: "Pertamax",
         pricePerLiter: 12100,
         liters: 4.1,
@@ -153,6 +250,7 @@ function createSampleVehicle(): Vehicle {
         id: "fuel-sample-2",
         date: d10Ago,
         odometer: 14095,
+        odometerKm: 14095,
         fuelType: "Pertamax",
         pricePerLiter: 12100,
         liters: 5.2,
@@ -163,6 +261,7 @@ function createSampleVehicle(): Vehicle {
         id: "fuel-sample-3",
         date: d3Ago,
         odometer: 14335,
+        odometerKm: 14335,
         fuelType: "Pertamax",
         pricePerLiter: 12100,
         liters: 4.8,
@@ -171,10 +270,10 @@ function createSampleVehicle(): Vehicle {
       },
     ],
     odometerHistory: [
-      { id: "odo-1", date: d75Ago, odometer: 8000, note: "Servis berkala" },
-      { id: "odo-2", date: d45Ago, odometer: 12150, note: "Ganti oli" },
-      { id: "odo-3", date: d28Ago, odometer: 13100, note: "Cek rutin" },
-      { id: "odo-4", date: today, odometer: 14350, note: "Posisi terkini" },
+      { id: "odo-1", date: d192Ago, odometer: 8000, note: "Servis berkala" },
+      { id: "odo-2", date: d61Ago, odometer: 12350, note: "Ganti oli" },
+      { id: "odo-3", date: d28Ago, odometer: 13425, note: "Cek rutin" },
+      { id: "odo-4", date: todayISO, odometer: 14350, note: "Posisi terkini" },
     ],
     tripLogs: [
       {
@@ -198,12 +297,14 @@ function createSampleVehicle(): Vehicle {
         endOdometer: 14335,
       },
     ],
-    createdAt: d75Ago,
+    createdAt: d253Ago,
   };
 }
 
-export function createInitialStore(): RawatMotorStore {
-  const sample = createSampleVehicle();
+export function createInitialStore(
+  todayISO: string = getTodayISO()
+): RawatMotorStore {
+  const sample = createSampleVehicle(todayISO);
   return {
     version: 2,
     activeVehicleId: sample.id,
@@ -223,38 +324,191 @@ export function createEmptyStore(): RawatMotorStore {
   };
 }
 
-export function loadStore(): RawatMotorStore {
-  if (typeof window === "undefined") {
-    return createInitialStore();
+function parseUserStoreFromRaw(raw: string | null): {
+  store: RawatMotorStore;
+  hasRealUserData: boolean;
+} {
+  if (!raw) {
+    return { store: createEmptyStore(), hasRealUserData: false };
   }
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const initial = createInitialStore();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      return initial;
+    const parsed = JSON.parse(raw) as Partial<RawatMotorStore>;
+    if (!parsed || !Array.isArray(parsed.vehicles)) {
+      return { store: createEmptyStore(), hasRealUserData: false };
     }
-    const parsed = JSON.parse(raw) as RawatMotorStore;
-    if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.vehicles)) {
-      const initial = createInitialStore();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      return initial;
-    }
+
+    const isLegacySample = parsed.hasSampleData === true;
+    const filteredVehicles = (
+      isLegacySample
+        ? parsed.vehicles.filter((v) => v.id !== SAMPLE_VEHICLE_ID)
+        : parsed.vehicles
+    ).map(applyLegacyHistoryDerivation);
+
+    const hasRealUserData = filteredVehicles.length > 0;
+    const activeId =
+      parsed.activeVehicleId &&
+      filteredVehicles.some((v) => v.id === parsed.activeVehicleId)
+        ? parsed.activeVehicleId
+        : filteredVehicles[0]?.id ?? null;
+
     return {
-      ...parsed,
-      vehicles: parsed.vehicles.map(applyLegacyHistoryDerivation),
+      store: {
+        version: 2,
+        activeVehicleId: activeId,
+        vehicles: filteredVehicles,
+        hasSampleData: false,
+        lastBackupAt: parsed.lastBackupAt ?? null,
+      },
+      hasRealUserData,
     };
   } catch {
-    return createInitialStore();
+    return { store: createEmptyStore(), hasRealUserData: false };
   }
 }
 
-export function saveStore(store: RawatMotorStore): void {
-  if (typeof window === "undefined") return;
+export function getActiveMode(customStorage?: Storage): AppMode {
+  const store = getStorage(customStorage);
+  if (!store) return "demo";
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    const savedMode = store.getItem(MODE_STORAGE_KEY);
+    if (savedMode === "demo" || savedMode === "user") {
+      return savedMode;
+    }
+    const { hasRealUserData } = parseUserStoreFromRaw(store.getItem(STORAGE_KEY));
+    return hasRealUserData ? "user" : "demo";
+  } catch {
+    return "demo";
+  }
+}
+
+export function setActiveMode(mode: AppMode, customStorage?: Storage): void {
+  const store = getStorage(customStorage);
+  if (!store) return;
+  ensureFase4BackupOnce(store);
+  try {
+    store.setItem(MODE_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadUserStore(customStorage?: Storage): RawatMotorStore {
+  const store = getStorage(customStorage);
+  if (!store) return createEmptyStore();
+  try {
+    const raw = store.getItem(STORAGE_KEY);
+    return parseUserStoreFromRaw(raw).store;
+  } catch {
+    return createEmptyStore();
+  }
+}
+
+export function saveUserStore(
+  data: RawatMotorStore,
+  customStorage?: Storage
+): void {
+  const store = getStorage(customStorage);
+  if (!store) return;
+  ensureFase4BackupOnce(store);
+  try {
+    const cleanUserStore: RawatMotorStore = {
+      ...data,
+      version: 2,
+      hasSampleData: false,
+    };
+    store.setItem(STORAGE_KEY, JSON.stringify(cleanUserStore));
   } catch {
     // Ignore quota errors gracefully
+  }
+}
+
+export function loadDemoStore(
+  todayISO: string = getTodayISO(),
+  customStorage?: Storage
+): RawatMotorStore {
+  const store = getStorage(customStorage);
+  if (!store) return createInitialStore(todayISO);
+  try {
+    const raw = store.getItem(DEMO_STORAGE_KEY);
+    if (!raw) {
+      return createInitialStore(todayISO);
+    }
+    const parsed = JSON.parse(raw) as RawatMotorStore;
+    if (
+      !parsed ||
+      parsed.version !== 2 ||
+      !Array.isArray(parsed.vehicles) ||
+      parsed.vehicles.length === 0
+    ) {
+      return createInitialStore(todayISO);
+    }
+    return {
+      ...parsed,
+      hasSampleData: true,
+      vehicles: parsed.vehicles.map(applyLegacyHistoryDerivation),
+    };
+  } catch {
+    return createInitialStore(todayISO);
+  }
+}
+
+export function saveDemoStore(
+  data: RawatMotorStore,
+  customStorage?: Storage
+): void {
+  const store = getStorage(customStorage);
+  if (!store) return;
+  ensureFase4BackupOnce(store);
+  try {
+    const demoStore: RawatMotorStore = {
+      ...data,
+      version: 2,
+      hasSampleData: true,
+    };
+    store.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoStore));
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
+export function resetDemoStore(
+  todayISO: string = getTodayISO(),
+  customStorage?: Storage
+): RawatMotorStore {
+  const fresh = createInitialStore(todayISO);
+  saveDemoStore(fresh, customStorage);
+  return fresh;
+}
+
+export function saveStoreForTabMode(
+  tabMode: AppMode,
+  data: RawatMotorStore,
+  customStorage?: Storage
+): void {
+  if (tabMode === "demo") {
+    saveDemoStore(data, customStorage);
+  } else {
+    saveUserStore(data, customStorage);
+  }
+}
+
+export function loadStore(customStorage?: Storage): RawatMotorStore {
+  const mode = getActiveMode(customStorage);
+  if (mode === "demo") {
+    return loadDemoStore(getTodayISO(), customStorage);
+  }
+  return loadUserStore(customStorage);
+}
+
+export function saveStore(
+  data: RawatMotorStore,
+  customStorage?: Storage
+): void {
+  const mode = getActiveMode(customStorage);
+  if (mode === "demo") {
+    saveDemoStore(data, customStorage);
+  } else {
+    saveUserStore(data, customStorage);
   }
 }
 
@@ -263,13 +517,17 @@ export async function exportFullBackupJson(): Promise<{
   vehicleCount: number;
   photoCount: number;
 }> {
+  if (getActiveMode() === "demo") {
+    throw new Error("Keluar dari Mode Demo dulu untuk mengekspor data Anda.");
+  }
+
   const today = getTodayISO();
-  const current = loadStore();
+  const current = loadUserStore();
   const updated: RawatMotorStore = {
     ...current,
     lastBackupAt: today,
   };
-  saveStore(updated);
+  saveUserStore(updated);
 
   const vehicleIds = updated.vehicles.map((v) => v.id);
   const photos = await exportAllPhotosAsDataUrls(vehicleIds);
@@ -301,12 +559,10 @@ export async function exportFullBackupJson(): Promise<{
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
+  document.body.appendChild(a);
   a.click();
+  document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("rawatmotor-storage-updated"));
-  }
 
   return {
     filename,
@@ -319,6 +575,7 @@ export function shouldRemindBackup(
   state: RawatMotorStore,
   todayISO: string = getTodayISO()
 ): boolean {
+  if (state.hasSampleData) return false;
   const vehicles = state.vehicles ?? [];
   let totalLogs = 0;
   let hasNewerLog = false;
@@ -368,8 +625,8 @@ export function parseBackupPayloadText(text: string): {
   let restoredStore: RawatMotorStore | null = null;
   let photosMap: Record<string, string> | undefined;
   let restoredTheme: string | undefined;
+  let isImportedDemo = false;
 
-  // Format v2: RawatMotorBackupPayload
   if (
     obj.app === "rawatmotor" &&
     obj.data &&
@@ -377,29 +634,36 @@ export function parseBackupPayloadText(text: string): {
     Array.isArray((obj.data as Record<string, unknown>).vehicles)
   ) {
     const dataObj = obj.data as RawatMotorStore & { theme?: string };
+    isImportedDemo = Boolean(dataObj.hasSampleData);
     restoredTheme = typeof dataObj.theme === "string" ? dataObj.theme : undefined;
     restoredStore = {
       version: 2,
       activeVehicleId:
         dataObj.activeVehicleId ?? dataObj.vehicles[0]?.id ?? null,
       vehicles: dataObj.vehicles.map(applyLegacyHistoryDerivation),
-      hasSampleData: Boolean(dataObj.hasSampleData),
+      hasSampleData: false,
       lastBackupAt: dataObj.lastBackupAt ?? getTodayISO(),
     };
     if (obj.photos && typeof obj.photos === "object") {
       photosMap = obj.photos as Record<string, string>;
     }
   } else if (Array.isArray(obj.vehicles)) {
-    // Backward-compatible legacy flat format (v1 or v2 without payload wrapper)
     const legacy = obj as unknown as RawatMotorStore;
+    isImportedDemo = Boolean(legacy.hasSampleData);
     restoredStore = {
       version: 2,
       activeVehicleId:
         legacy.activeVehicleId ?? legacy.vehicles[0]?.id ?? null,
       vehicles: legacy.vehicles.map(applyLegacyHistoryDerivation),
-      hasSampleData: Boolean(legacy.hasSampleData),
+      hasSampleData: false,
       lastBackupAt: legacy.lastBackupAt ?? getTodayISO(),
     };
+  }
+
+  if (isImportedDemo) {
+    throw new Error(
+      "Berkas ini berisi data Mode Demo, bukan data motor pengguna."
+    );
   }
 
   if (
@@ -421,6 +685,10 @@ export async function importFullBackupJson(file: File): Promise<{
   vehicleCount: number;
   photoCount: number;
 }> {
+  if (getActiveMode() === "demo") {
+    throw new Error("Keluar dari Mode Demo dulu untuk mengimpor data.");
+  }
+
   const text = await file.text();
   const {
     store: restoredStore,
@@ -428,7 +696,7 @@ export async function importFullBackupJson(file: File): Promise<{
     theme: restoredTheme,
   } = parseBackupPayloadText(text);
 
-  saveStore(restoredStore);
+  saveUserStore(restoredStore);
 
   if (restoredTheme === "dark" || restoredTheme === "light") {
     try {
