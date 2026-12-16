@@ -2,10 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  calculateAdaptiveDailyKm,
   calculateFuelSegments,
   calculateHealthScore,
+  calculateVehicleTco,
   evaluateComponent,
 } from "@/lib/calculations";
+import {
+  haversineKm,
+  parseGpxText,
+  simplifyRoutePoints,
+} from "@/lib/gpxParser";
 import {
   BIKE_MODELS,
   formatPlainModelTag,
@@ -317,4 +324,161 @@ test("shouldRemindBackup triggers at >= 5 logs without backup or > 30 days with 
     shouldRemindBackup(baseStore("2026-11-01", 5, "2026-12-10"), "2026-12-16"),
     true
   );
+});
+
+test("calculateAdaptiveDailyKm computes adaptive rhythm from FuelLog when >= 3 days and clamps 5..250", () => {
+  const shortSpan = calculateAdaptiveDailyKm(
+    [
+      {
+        id: "f1",
+        date: "2026-12-10",
+        odometer: 10000,
+        odometerKm: 10000,
+        liters: 3,
+        totalCost: 36300,
+        pricePerLiter: 12100,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+      {
+        id: "f2",
+        date: "2026-12-11",
+        odometer: 10080,
+        odometerKm: 10080,
+        liters: 2,
+        totalCost: 24200,
+        pricePerLiter: 12100,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+    ],
+    35
+  );
+  assert.equal(shortSpan.isFromFuelLogs, false);
+  assert.equal(shortSpan.dailyKm, 35);
+
+  const validSpan = calculateAdaptiveDailyKm(
+    [
+      {
+        id: "f1",
+        date: "2026-12-01",
+        odometer: 10000,
+        odometerKm: 10000,
+        liters: 4,
+        totalCost: 48400,
+        pricePerLiter: 12100,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+      {
+        id: "f2",
+        date: "2026-12-11",
+        odometer: 10400,
+        odometerKm: 10400,
+        liters: 4,
+        totalCost: 48400,
+        pricePerLiter: 12100,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+    ],
+    35
+  );
+  assert.equal(validSpan.isFromFuelLogs, true);
+  assert.equal(validSpan.dailyKm, 40);
+
+  const clampedHigh = calculateAdaptiveDailyKm(
+    [
+      {
+        id: "f1",
+        date: "2026-12-01",
+        odometer: 10000,
+        odometerKm: 10000,
+        liters: 4,
+        totalCost: 48400,
+        pricePerLiter: 12100,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+      {
+        id: "f2",
+        date: "2026-12-05",
+        odometer: 12000,
+        odometerKm: 12000,
+        liters: 4,
+        totalCost: 48400,
+        pricePerLiter: 12100,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+    ],
+    35
+  );
+  assert.equal(clampedHigh.dailyKm, 250);
+});
+
+test("calculateVehicleTco sums service, fuel, and annual tax into TCO and Rp/km", () => {
+  const bike = makeVehicle({
+    annualTaxEstimate: 350000,
+    currentOdometer: 10500,
+    createdAt: "2026-10-16",
+    serviceLogs: [
+      {
+        id: "s1",
+        date: "2026-11-01",
+        odometer: 10000,
+        workshop: "AHASS",
+        items: [{ componentId: "c1", componentName: "Oli Mesin", cost: 65000 }],
+        totalCost: 65000,
+        notes: "",
+      },
+    ],
+    fuelLogs: [
+      {
+        id: "f1",
+        date: "2026-11-15",
+        odometer: 10200,
+        odometerKm: 10200,
+        liters: 4,
+        totalCost: 50000,
+        pricePerLiter: 12500,
+        isFullTank: true,
+        fuelType: "Pertamax",
+      },
+    ],
+  });
+
+  const tco = calculateVehicleTco(bike, "2026-12-16");
+  assert.equal(tco.totalService, 65000);
+  assert.equal(tco.totalFuel, 50000);
+  assert.equal(tco.annualTax, 350000);
+  assert.equal(tco.totalTco, 465000);
+  assert.equal(tco.spanKm, 500);
+  assert.equal(tco.realCostPerKm, Math.round(115000 / 500));
+});
+
+test("gpxParser parses GPX trackpoints, computes Haversine km, and simplifies >120 points", () => {
+  const sampleGpx = `<?xml version="1.0" encoding="UTF-8"?>
+  <gpx version="1.1">
+    <trk><name>Sunmori Lembang</name><trkseg>
+      <trkpt lat="-6.9175" lon="107.6191"></trkpt>
+      <trkpt lat="-6.8167" lon="107.6167"></trkpt>
+    </trkseg></trk>
+  </gpx>`;
+
+  const parsed = parseGpxText(sampleGpx);
+  assert.equal(parsed.routeName, "Sunmori Lembang");
+  assert.equal(parsed.routePoints.length, 2);
+  const direct = haversineKm(-6.9175, 107.6191, -6.8167, 107.6167);
+  assert.ok(direct > 10 && direct < 13);
+  assert.equal(parsed.distanceKm, Math.round(direct * 10) / 10);
+
+  const many = Array.from({ length: 250 }, (_, i) => ({
+    lat: -6.9 + i * 0.001,
+    lon: 107.6 + i * 0.001,
+  }));
+  const simplified = simplifyRoutePoints(many, 120);
+  assert.equal(simplified.length, 120);
+  assert.deepEqual(simplified[0], many[0]);
+  assert.deepEqual(simplified[119], many[249]);
 });

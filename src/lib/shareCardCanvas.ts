@@ -249,27 +249,93 @@ export function renderShareCardCanvas(
     return;
   }
 
-  // 4. ROUTE DECAL (Transparent Large Typography)
+  // 4. ROUTE DECAL (Transparent Large Typography + Real GPS Polyline)
   if (format === "route-decal") {
-    ctx.fillStyle = "#FFFFFF";
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = 12;
 
+    if (trip.routePoints && trip.routePoints.length >= 2) {
+      const lats = trip.routePoints.map((p) => p.lat);
+      const lons = trip.routePoints.map((p) => p.lon);
+      const minLat = Math.min(...lats);
+      const maxLat = Math.max(...lats);
+      const minLon = Math.min(...lons);
+      const maxLon = Math.max(...lons);
+      const latSpan = Math.max(0.0005, maxLat - minLat);
+      const lonSpan = Math.max(0.0005, maxLon - minLon);
+
+      const boxX = 88;
+      const boxY = 90;
+      const boxW = 904;
+      const boxH = 260;
+      const scale = Math.min(boxW / lonSpan, boxH / latSpan);
+      const offsetX = boxX + (boxW - lonSpan * scale) / 2;
+      const offsetY = boxY + (boxH - latSpan * scale) / 2;
+
+      const toXY = (pt: { lat: number; lon: number }) => ({
+        x: offsetX + (pt.lon - minLon) * scale,
+        y: offsetY + (maxLat - pt.lat) * scale,
+      });
+
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      trip.routePoints.forEach((pt, idx) => {
+        const { x, y } = toXY(pt);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      const startPt = toXY(trip.routePoints[0]);
+      const endPt = toXY(trip.routePoints[trip.routePoints.length - 1]);
+
+      ctx.fillStyle = "#059669";
+      ctx.beginPath();
+      ctx.arc(startPt.x, startPt.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = "#E11D48";
+      ctx.beginPath();
+      ctx.arc(endPt.x, endPt.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(96, 300);
+      ctx.bezierCurveTo(280, 140, 460, 320, 680, 190);
+      ctx.bezierCurveTo(800, 120, 910, 210, 975, 155);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#FFFFFF";
     ctx.font = "800 132px 'JetBrains Mono', monospace";
-    ctx.fillText(`${formatNumber(trip.distanceKm, 1)} KM`, 72, 460);
+    ctx.fillText(`${formatNumber(trip.distanceKm, 1)} KM`, 72, 500);
 
     ctx.font = "800 44px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(vehicle.name.toUpperCase(), 72, 540);
+    ctx.fillText(
+      (trip.routeName || trip.title || vehicle.name).toUpperCase().slice(0, 28),
+      72,
+      580
+    );
 
     ctx.font = "600 32px 'JetBrains Mono', monospace";
     ctx.fillText(
-      `${formatDateID(trip.date).toUpperCase()} · ${trip.avgSpeedKmh} KM/J`,
+      `${vehicle.name.toUpperCase()} · ${formatDateID(trip.date).toUpperCase()} · ${trip.avgSpeedKmh} KM/J`,
       72,
-      600
+      640
     );
 
     ctx.font = "700 24px 'JetBrains Mono', monospace";
-    ctx.fillText("RAWATMOTOR · MRFDL", 72, 665);
+    ctx.fillText("RAWATMOTOR · MRFDL", 72, 705);
     ctx.shadowBlur = 0;
     return;
   }
@@ -368,8 +434,8 @@ export function renderShareCardCanvas(
     const infoX = photoBoxX + photoBoxW + 36;
     ctx.textAlign = "left";
     ctx.fillStyle = "#18181B";
-    ctx.font = "800 38px 'Plus Jakarta Sans', sans-serif";
-    ctx.fillText(vehicle.name.slice(0, 22), infoX, photoBoxY + 42);
+    ctx.font = "800 32px 'Plus Jakarta Sans', sans-serif";
+    ctx.fillText(vehicle.name.slice(0, 28), infoX, photoBoxY + 42);
 
     ctx.fillStyle = "#52525B";
     ctx.font = "600 20px 'JetBrains Mono', monospace";
@@ -401,17 +467,15 @@ export function renderShareCardCanvas(
         ? "PERIKSA SEGERA"
         : "PERLU SERVIS";
 
+    const badgeText = `SKOR ${healthScore}% · ${verdictLabel}`;
+    ctx.font = "700 19px 'JetBrains Mono', monospace";
+    const badgeW = Math.max(290, Math.ceil(ctx.measureText(badgeText).width) + 36);
     ctx.fillStyle = verdictColor;
     ctx.beginPath();
-    ctx.roundRect(infoX, photoBoxY + 192, 290, 46, 12);
+    ctx.roundRect(infoX, photoBoxY + 192, badgeW, 46, 12);
     ctx.fill();
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = "700 20px 'JetBrains Mono', monospace";
-    ctx.fillText(
-      `SKOR ${healthScore}% · ${verdictLabel}`,
-      infoX + 18,
-      photoBoxY + 222
-    );
+    ctx.fillText(badgeText, infoX + 18, photoBoxY + 222);
 
     // OEM Specs Strip
     let cursorY = photoBoxY + photoBoxH + 34;
@@ -537,11 +601,15 @@ export function renderShareCardCanvas(
         );
 
         ctx.fillStyle = "#71717A";
-        ctx.font = "500 17px 'JetBrains Mono', monospace";
+        ctx.font = "500 16px 'JetBrains Mono', monospace";
+        const verifiedTag =
+          srv.mechanicVerified && srv.workshopSessionCode
+            ? ` · Terverifikasi Mode Bengkel · Kode Sesi #${srv.workshopSessionCode}`
+            : "";
         ctx.fillText(
           `${formatDateID(srv.date)} · ${formatNumber(srv.odometer)} km · ${
             srv.workshop || "Bengkel"
-          }`,
+          }${verifiedTag}`.slice(0, 68),
           cx + 68,
           sy + 56
         );
@@ -549,7 +617,12 @@ export function renderShareCardCanvas(
         ctx.textAlign = "right";
         ctx.fillStyle = "#0F766E";
         ctx.font = "700 20px 'JetBrains Mono', monospace";
-        ctx.fillText(formatRupiah(srv.totalCost), cx + cw - 68, sy + 42);
+        ctx.fillText(formatRupiah(srv.totalCost), cx + cw - 68, sy + 36);
+        if (srv.mechanicVerified && srv.workshopSessionCode) {
+          ctx.fillStyle = "#059669";
+          ctx.font = "700 13px 'JetBrains Mono', monospace";
+          ctx.fillText(`#${srv.workshopSessionCode}`, cx + cw - 68, sy + 56);
+        }
       });
     }
 

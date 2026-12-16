@@ -79,7 +79,7 @@ function SessionQRVisual({ seed }: { seed: string }) {
         })}
       </svg>
       <span className="num-mono mt-1 text-[9px] font-bold tracking-wider text-zinc-700">
-        SESI #{seed.slice(-4).toUpperCase()}
+        SESI #{seed}
       </span>
     </div>
   );
@@ -102,6 +102,10 @@ export function WorkshopHandoffModal({
   const oilRec = useMemo(() => getOilRecommendationForVehicle(vehicle), [vehicle]);
 
   if (!open) return null;
+
+  const sessionCode = `RM-${String(vehicle.currentOdometer)
+    .slice(-4)
+    .padStart(4, "0")}`;
 
   const classLabel =
     VEHICLE_CLASSES.find((c) => c.id === vehicle.vehicleClass)?.label ??
@@ -140,6 +144,8 @@ export function WorkshopHandoffModal({
         items,
         totalCost: selectedTotal,
         notes: serviceNotes.trim(),
+        workshopSessionCode: sessionCode,
+        mechanicVerified: true,
       },
       checkedIds
     );
@@ -212,9 +218,7 @@ export function WorkshopHandoffModal({
               </div>
             </div>
 
-            <SessionQRVisual
-              seed={`${vehicle.id}-${vehicle.currentOdometer}`}
-            />
+            <SessionQRVisual seed={sessionCode} />
           </div>
 
           {/* Technical Specs (OEM: Oil, Tires, Pressure, Spark Plug, Battery, RON) */}

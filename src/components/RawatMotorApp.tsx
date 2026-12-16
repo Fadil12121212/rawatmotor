@@ -24,7 +24,7 @@ import {
   saveBikePhoto,
 } from "@/lib/photoStorage";
 import {
-  calculateDynamicDailyKm,
+  calculateAdaptiveDailyKm,
   calculateFuelSegments,
   calculateHealthScore,
   evaluateComponent,
@@ -149,9 +149,12 @@ export function RawatMotorApp() {
     ? bikePhotos[activeVehicle.id] ?? null
     : null;
 
-  const { dailyKm } = useMemo(() => {
-    if (!activeVehicle) return { dailyKm: 35, isDynamic: false };
-    return calculateDynamicDailyKm(activeVehicle);
+  const { dailyKm, isFromFuelLogs } = useMemo(() => {
+    if (!activeVehicle) return { dailyKm: 35, isFromFuelLogs: false };
+    return calculateAdaptiveDailyKm(
+      activeVehicle.fuelLogs,
+      activeVehicle.dailyKmFallback
+    );
   }, [activeVehicle]);
 
   const evaluations = useMemo(() => {
@@ -650,6 +653,8 @@ export function RawatMotorApp() {
                 activeVehicle={activeVehicle}
                 evaluations={evaluations}
                 healthScore={healthScore}
+                dailyKm={dailyKm}
+                isAdaptiveFuelDailyKm={isFromFuelLogs}
                 photoDataUrl={activePhotoUrl}
                 onOpenPhotoModal={() => setPhotoModalOpen(true)}
                 onOpenEditVehicle={() => {
@@ -684,6 +689,7 @@ export function RawatMotorApp() {
               <TripShareStudio
                 key={`trip-${activeVehicle.id}`}
                 vehicle={activeVehicle}
+                allVehicles={store.vehicles}
                 evaluations={evaluations}
                 bikePhotoDataUrl={activePhotoUrl}
                 averageKmPerLiter={fuelMetrics.averageKmPerLiter}

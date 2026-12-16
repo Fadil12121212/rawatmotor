@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Download,
+  FileUp,
   Fuel,
+  Navigation,
   Plus,
   Route,
   Share2,
@@ -13,12 +15,19 @@ import {
 } from "lucide-react";
 import { FUEL_PRICE_PRESETS } from "@/lib/presets";
 import {
+  calculateVehicleTco,
   createUniqueId,
   formatDateID,
   formatNumber,
   formatRupiah,
   getTodayISO,
 } from "@/lib/calculations";
+import {
+  computeTotalRouteDistanceKm,
+  haversineKm,
+  parseGpxText,
+  simplifyRoutePoints,
+} from "@/lib/gpxParser";
 import {
   ShareCardFormat,
   downloadShareCardPNG,
@@ -33,6 +42,7 @@ import {
 import {
   ComponentEvaluation,
   FuelLog,
+  RoutePoint,
   TripLog,
   Vehicle,
 } from "@/types/rawatmotor";
@@ -49,6 +59,7 @@ const SHARE_FORMATS: { id: ShareCardFormat; label: string }[] = [
 
 interface TripShareStudioProps {
   vehicle: Vehicle;
+  allVehicles?: Vehicle[];
   evaluations: ComponentEvaluation[];
   bikePhotoDataUrl: string | null;
   averageKmPerLiter: number | null;
@@ -64,6 +75,7 @@ interface TripShareStudioProps {
 
 export function TripShareStudio({
   vehicle,
+  allVehicles = [],
   evaluations,
   bikePhotoDataUrl,
   averageKmPerLiter,
@@ -79,6 +91,16 @@ export function TripShareStudio({
   const [tripTitle, setTripTitle] = useState("");
   const [tripDistance, setTripDistance] = useState("");
   const [tripDuration, setTripDuration] = useState("");
+  const [recordedPoints, setRecordedPoints] = useState<RoutePoint[]>([]);
+  const [recordedRouteName, setRecordedRouteName] = useState<
+    string | undefined
+  >(undefined);
+  const [gpxFeedback, setGpxFeedback] = useState<string | null>(null);
+  const [isRecordingGps, setIsRecordingGps] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const gpxInputRef = useRef<HTMLInputElement>(null);
+  const gpsWatchIdRef = useRef<number | null>(null);
+  const gpsStartMsRef = useRef<number | null>(null);
 
   const prevFuelOdo = useMemo(() => {
     if (!vehicle.fuelLogs || vehicle.fuelLogs.length === 0) return null;
@@ -134,43 +156,28 @@ export function TripShareStudio({
     trips[0]?.id ?? ""
   );
 
-  const operationalSummary = useMemo(() => {
-    const totalService = (vehicle.serviceLogs ?? []).reduce(
-      (sum, s) => sum + (s.totalCost || 0),
-      0
-    );
-    const totalFuel = (vehicle.fuelLogs ?? []).reduce(
-      (sum, f) => sum + (f.totalCost || 0),
-      0
-    );
-    const odoPoints = [
-      ...(vehicle.fuelLogs ?? []).map((f) => f.odometer),
-      ...(vehicle.serviceLogs ?? []).map((s) => s.odometer),
-      ...(vehicle.tripLogs ?? []).map((t) => t.endOdometer),
-      vehicle.currentOdometer,
-    ].filter((n) => n > 0);
-    const minOdo = odoPoints.length > 0 ? Math.min(...odoPoints) : 0;
-    const maxOdo = odoPoints.length > 0 ? Math.max(...odoPoints) : 0;
-    const spanKm =
-      maxOdo > minOdo
-        ? maxOdo - minOdo
-        : (vehicle.tripLogs ?? []).reduce((sum, t) => sum + t.distanceKm, 0);
-    const totalRpPerKm =
-      spanKm > 0
-        ? Math.round((totalService + totalFuel) / spanKm)
-        : averageCostPerKm;
-    return {
-      totalService,
-      totalFuel,
-      totalRpPerKm,
+  const tco = useMemo(() => calculateVehicleTco(vehicle), [vehicle]);
+
+  const multiVehicleComparison = useMemo(() => {
+    if (allVehicles.length < 2) return [];
+    return allVehicles.map((v) => ({
+      id: v.id,
+      name: v.name,
+      tco: calculateVehicleTco(v),
+    }));
+  }, [allVehicles]);
+
+  useEffect(() => {
+    return () => {
+      if (
+        gpsWatchIdRef.current !== null &&
+        typeof navigator !== "undefined" &&
+        "geolocation" in navigator
+      ) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+      }
     };
-  }, [
-    vehicle.serviceLogs,
-    vehicle.fuelLogs,
-    vehicle.tripLogs,
-    vehicle.currentOdometer,
-    averageCostPerKm,
-  ]);
+  }, []);
 
   const activeTrip: TripLog = useMemo(
     () =>
@@ -201,6 +208,104 @@ export function TripShareStudio({
     }
   }, [selectedFormat, vehicle, activeTrip, evaluations, bikePhotoDataUrl]);
 
+  const handleGpxFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseGpxText(text);
+      setRecordedPoints(parsed.routePoints);
+      setRecordedRouteName(parsed.routeName);
+      setTripTitle(parsed.routeName);
+      setTripDistance(String(Math.max(1, Math.round(parsed.distanceKm))));
+      if (!tripDuration) {
+        setTripDuration(
+          String(Math.max(10, Math.round((parsed.distanceKm / 35) * 60)))
+        );
+      }
+      setGpxFeedback(
+        `GPX dimuat · ${formatNumber(parsed.distanceKm, 1)} km (${parsed.routePoints.length} titik)`
+      );
+    } catch (err) {
+      setGpxFeedback(
+        err instanceof Error ? err.message : "Gagal membaca berkas GPX."
+      );
+    }
+  };
+
+  const handleToggleGpsRecording = () => {
+    if (isRecordingGps) {
+      if (
+        gpsWatchIdRef.current !== null &&
+        typeof navigator !== "undefined" &&
+        "geolocation" in navigator
+      ) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+      }
+      gpsWatchIdRef.current = null;
+      setIsRecordingGps(false);
+      if (gpsStartMsRef.current) {
+        const mins = Math.max(
+          1,
+          Math.round((Date.now() - gpsStartMsRef.current) / 60000)
+        );
+        setTripDuration(String(mins));
+      }
+      setGpsStatus(
+        recordedPoints.length >= 2
+          ? `Rekaman selesai · ${recordedPoints.length} titik`
+          : "Rekaman dihentikan."
+      );
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setGpsStatus("Browser tidak mendukung fitur lokasi GPS.");
+      return;
+    }
+
+    setRecordedPoints([]);
+    setRecordedRouteName("Rekam Sunmori GPS");
+    setGpsStatus("Mencari sinyal GPS...");
+    gpsStartMsRef.current = Date.now();
+    setIsRecordingGps(true);
+
+    gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const pt: RoutePoint = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+        };
+        setRecordedPoints((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && haversineKm(last.lat, last.lon, pt.lat, pt.lon) < 0.01) {
+            return prev;
+          }
+          const next = [...prev, pt];
+          const distKm = computeTotalRouteDistanceKm(next);
+          if (distKm > 0) {
+            setTripDistance(String(Math.max(1, Math.round(distKm))));
+          }
+          setGpsStatus(
+            `Merekam GPS · ${next.length} titik (${formatNumber(distKm, 1)} km)`
+          );
+          return next;
+        });
+      },
+      (err) => {
+        setIsRecordingGps(false);
+        gpsWatchIdRef.current = null;
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsStatus("Izin lokasi ditolak. Aktifkan GPS di pengaturan browser.");
+        } else {
+          setGpsStatus("Sinyal GPS tidak tersedia saat ini.");
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+  };
+
   const handleTripSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const dist = Math.max(1, Math.round(Number(tripDistance) || 0));
@@ -218,6 +323,11 @@ export function TripShareStudio({
       avgSpeedKmh: avgSpeed,
       startOdometer: startOdo,
       endOdometer: startOdo + dist,
+      routePoints:
+        recordedPoints.length >= 2
+          ? simplifyRoutePoints(recordedPoints, 120)
+          : undefined,
+      routeName: recordedRouteName,
     };
 
     onAddTrip(newTrip);
@@ -225,6 +335,10 @@ export function TripShareStudio({
     setTripTitle("");
     setTripDistance("");
     setTripDuration("");
+    setRecordedPoints([]);
+    setRecordedRouteName(undefined);
+    setGpxFeedback(null);
+    setGpsStatus(null);
   };
 
   const handleFuelSubmit = (e: React.FormEvent) => {
@@ -332,12 +446,49 @@ export function TripShareStudio({
           onSubmit={handleTripSubmit}
           className="space-y-3 rounded-2xl border border-border-studio bg-bg-card p-5"
         >
-          <div className="flex items-center gap-2">
-            <Route className="h-4 w-4 text-[#0F766E]" />
-            <h2 className="text-sm font-bold text-text-primary">
-              Catat Perjalanan
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Route className="h-4 w-4 text-[#0F766E]" />
+              <h2 className="text-sm font-bold text-text-primary">
+                Catat Perjalanan
+              </h2>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => gpxInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-main px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent hover:text-accent"
+              >
+                <FileUp className="h-3 w-3" />
+                <span>Impor .GPX</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleGpsRecording}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  isRecordingGps
+                    ? "border-[#E11D48] bg-[#E11D48] text-white"
+                    : "border-border-studio bg-bg-main text-text-secondary hover:border-accent hover:text-accent"
+                }`}
+              >
+                <Navigation className="h-3 w-3" />
+                <span>{isRecordingGps ? "Stop GPS" : "Rekam Sunmori"}</span>
+              </button>
+              <input
+                ref={gpxInputRef}
+                type="file"
+                accept=".gpx,application/gpx+xml,text/xml"
+                onChange={handleGpxFile}
+                className="hidden"
+              />
+            </div>
           </div>
+
+          {(gpxFeedback || gpsStatus) && (
+            <div className="text-[11px] font-medium text-[#0F766E]">
+              {gpsStatus || gpxFeedback}
+            </div>
+          )}
 
           <input
             type="text"
@@ -573,34 +724,142 @@ export function TripShareStudio({
           </div>
         </form>
 
-        {/* Operational Cost Summary (Rp/km) */}
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-border-studio bg-bg-card p-3.5">
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Total Servis
+        {/* Rekap Biaya Kepemilikan (TCO) & Perbandingan Antar-Motor */}
+        <div className="space-y-3 rounded-2xl border border-border-studio bg-bg-card p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+              Rekap Biaya Kepemilikan (TCO)
+            </h2>
+            <span className="num-mono text-xs font-bold text-text-primary">
+              {formatRupiah(tco.totalTco)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 border-t border-border-studio pt-2.5">
+            <div>
+              <div className="text-[10px] font-medium text-text-muted">
+                Rata-Rata / Bln
+              </div>
+              <div className="num-mono mt-0.5 text-xs font-bold text-text-primary">
+                {formatRupiah(tco.monthlyAverage)}
+              </div>
             </div>
-            <div className="num-mono mt-0.5 text-xs font-bold text-text-primary">
-              {formatRupiah(operationalSummary.totalService)}
+            <div>
+              <div className="text-[10px] font-medium text-text-muted">
+                Biaya Ops Riil
+              </div>
+              <div className="num-mono mt-0.5 text-xs font-bold text-accent">
+                {tco.realCostPerKm !== null
+                  ? `${formatRupiah(tco.realCostPerKm)}/km`
+                  : "—/km"}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-medium text-text-muted">
+                Pajak STNK / Thn
+              </div>
+              <div className="num-mono mt-0.5 text-xs font-bold text-text-primary">
+                {tco.annualTax > 0 ? formatRupiah(tco.annualTax) : "Rp 0"}
+              </div>
             </div>
           </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Total BBM
+
+          {/* 3-Segment Horizontal Proportion Bar */}
+          {(() => {
+            const sum = Math.max(1, tco.totalTco);
+            const fuelPct = Math.round((tco.totalFuel / sum) * 100);
+            const srvPct = Math.round((tco.totalService / sum) * 100);
+            const taxPct = Math.max(0, 100 - fuelPct - srvPct);
+            return (
+              <div className="space-y-1.5">
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-bg-secondary">
+                  {tco.totalFuel > 0 && (
+                    <div
+                      className="h-full bg-[#0F766E]"
+                      style={{ width: `${fuelPct}%` }}
+                    />
+                  )}
+                  {tco.totalService > 0 && (
+                    <div
+                      className="h-full bg-[#D97706]"
+                      style={{ width: `${srvPct}%` }}
+                    />
+                  )}
+                  {tco.annualTax > 0 && (
+                    <div
+                      className="h-full bg-[#52525B]"
+                      style={{ width: `${taxPct}%` }}
+                    />
+                  )}
+                </div>
+                <div className="num-mono flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-text-secondary">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-[#0F766E]" />
+                    BBM {formatRupiah(tco.totalFuel)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+                    Servis {formatRupiah(tco.totalService)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-[#52525B]" />
+                    Pajak {formatRupiah(tco.annualTax)}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+
+          {multiVehicleComparison.length >= 2 && (
+            <div className="border-t border-border-studio pt-2.5">
+              <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                Perbandingan Antar-Motor
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[11px]">
+                  <thead>
+                    <tr className="border-b border-border-studio text-[10px] text-text-muted">
+                      <th className="py-1 pr-2 font-semibold">Motor</th>
+                      <th className="py-1 px-2 font-semibold">km/L</th>
+                      <th className="py-1 px-2 font-semibold">Rp/km</th>
+                      <th className="py-1 pl-2 text-right font-semibold">
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-studio">
+                    {multiVehicleComparison.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={
+                          row.id === vehicle.id
+                            ? "font-semibold text-text-primary"
+                            : "text-text-secondary"
+                        }
+                      >
+                        <td className="max-w-[110px] truncate py-1.5 pr-2">
+                          {row.name}
+                        </td>
+                        <td className="num-mono py-1.5 px-2">
+                          {row.tco.averageKmPerLiter !== null
+                            ? formatNumber(row.tco.averageKmPerLiter, 1)
+                            : "—"}
+                        </td>
+                        <td className="num-mono py-1.5 px-2">
+                          {row.tco.realCostPerKm !== null
+                            ? formatRupiah(row.tco.realCostPerKm)
+                            : "—"}
+                        </td>
+                        <td className="num-mono py-1.5 pl-2 text-right">
+                          {formatRupiah(row.tco.totalTco)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div className="num-mono mt-0.5 text-xs font-bold text-text-primary">
-              {formatRupiah(operationalSummary.totalFuel)}
-            </div>
-          </div>
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Biaya Ops
-            </div>
-            <div className="num-mono mt-0.5 text-xs font-bold text-accent">
-              {operationalSummary.totalRpPerKm !== null
-                ? `${formatRupiah(operationalSummary.totalRpPerKm)}/km`
-                : "—/km"}
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Service & Fuel History Viewer */}

@@ -49,6 +49,8 @@ interface GarageDashboardProps {
   activeVehicle: Vehicle;
   evaluations: ComponentEvaluation[];
   healthScore: number;
+  dailyKm?: number;
+  isAdaptiveFuelDailyKm?: boolean;
   photoDataUrl: string | null;
   onOpenPhotoModal: () => void;
   onOpenEditVehicle: () => void;
@@ -158,6 +160,8 @@ export function GarageDashboard({
   activeVehicle,
   evaluations,
   healthScore,
+  dailyKm,
+  isAdaptiveFuelDailyKm,
   photoDataUrl,
   onOpenPhotoModal,
   onOpenEditVehicle,
@@ -596,6 +600,12 @@ export function GarageDashboard({
                   </button>
                 ))}
               </div>
+
+              {isAdaptiveFuelDailyKm && dailyKm !== undefined && (
+                <div className="num-mono text-center text-[11px] font-medium text-[#0F766E]">
+                  Ritme: ~{formatNumber(dailyKm, 0)} km/hari dari catatan BBM
+                </div>
+              )}
 
               {/* 6 Paint Match Dots */}
               <div

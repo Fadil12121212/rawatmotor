@@ -34,7 +34,7 @@ export function diffDays(fromISO: string, toISO: string): number {
 export function addDaysISO(fromISO: string, days: number): string {
   const base = new Date(`${fromISO}T00:00:00`);
   if (Number.isNaN(base.getTime())) return getTodayISO();
-  base.setDate(base.getDate() + Math.max(0, Math.round(days)));
+  base.setDate(base.getDate() + Math.round(days));
   const y = base.getFullYear();
   const m = String(base.getMonth() + 1).padStart(2, "0");
   const d = String(base.getDate()).padStart(2, "0");
@@ -98,6 +98,41 @@ export function calculateDynamicDailyKm(vehicle: Vehicle): {
   return {
     dailyKm: vehicle.dailyKmFallback > 0 ? vehicle.dailyKmFallback : 35,
     isDynamic: false,
+  };
+}
+
+export function calculateAdaptiveDailyKm(
+  fuelLogs: FuelLog[],
+  fallbackDailyKm: number
+): { dailyKm: number; isFromFuelLogs: boolean } {
+  const valid = (fuelLogs ?? [])
+    .filter((f) => (f.odometerKm ?? f.odometer) > 0 && Boolean(f.date))
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.odometerKm ?? a.odometer) - (b.odometerKm ?? b.odometer)
+    );
+
+  if (valid.length >= 2) {
+    const first = valid[0];
+    const last = valid[valid.length - 1];
+    const deltaDays = diffDays(first.date, last.date);
+    const deltaKm =
+      (last.odometerKm ?? last.odometer) - (first.odometerKm ?? first.odometer);
+
+    if (deltaDays >= 3 && deltaKm > 0) {
+      const rawDailyKm = deltaKm / deltaDays;
+      const clamped = Math.min(250, Math.max(5, rawDailyKm));
+      return {
+        dailyKm: Math.round(clamped * 10) / 10,
+        isFromFuelLogs: true,
+      };
+    }
+  }
+
+  return {
+    dailyKm: fallbackDailyKm > 0 ? fallbackDailyKm : 35,
+    isFromFuelLogs: false,
   };
 }
 
@@ -391,4 +426,78 @@ export function calculateMonthlyExpenses(
   }
 
   return buckets;
+}
+
+export interface VehicleTcoSummary {
+  totalService: number;
+  totalFuel: number;
+  annualTax: number;
+  totalTco: number;
+  monthlyAverage: number;
+  realCostPerKm: number | null;
+  averageKmPerLiter: number | null;
+  spanKm: number;
+  spanMonths: number;
+}
+
+export function calculateVehicleTco(
+  vehicle: Vehicle,
+  todayISO: string = getTodayISO()
+): VehicleTcoSummary {
+  const totalService = (vehicle.serviceLogs ?? []).reduce(
+    (sum, s) => sum + (s.totalCost || 0),
+    0
+  );
+  const totalFuel = (vehicle.fuelLogs ?? []).reduce(
+    (sum, f) => sum + (f.totalCost || 0),
+    0
+  );
+  const annualTax = Math.max(0, Math.round(vehicle.annualTaxEstimate ?? 0));
+  const totalTco = totalService + totalFuel + annualTax;
+
+  const dateCandidates = [
+    vehicle.createdAt,
+    ...(vehicle.serviceLogs ?? []).map((s) => s.date),
+    ...(vehicle.fuelLogs ?? []).map((f) => f.date),
+    ...(vehicle.tripLogs ?? []).map((t) => t.date),
+  ]
+    .filter((d): d is string => Boolean(d))
+    .sort();
+
+  const earliestDate = dateCandidates[0] ?? todayISO;
+  const elapsedDays = Math.max(30, diffDays(earliestDate, todayISO));
+  const spanMonths = Math.max(1, Math.round((elapsedDays / 30.4) * 10) / 10);
+  const monthlyAverage = Math.round(totalTco / Math.max(1, Math.round(spanMonths)));
+
+  const odoPoints = [
+    ...(vehicle.fuelLogs ?? []).map((f) => f.odometerKm ?? f.odometer),
+    ...(vehicle.serviceLogs ?? []).map((s) => s.odometer),
+    ...(vehicle.tripLogs ?? []).map((t) => t.endOdometer),
+    vehicle.currentOdometer,
+  ].filter((n) => n > 0);
+
+  const minOdo = odoPoints.length > 0 ? Math.min(...odoPoints) : 0;
+  const maxOdo = odoPoints.length > 0 ? Math.max(...odoPoints) : 0;
+  const spanKm =
+    maxOdo > minOdo
+      ? maxOdo - minOdo
+      : (vehicle.tripLogs ?? []).reduce((sum, t) => sum + t.distanceKm, 0);
+
+  const fuelMetrics = calculateFuelSegments(vehicle.fuelLogs ?? []);
+  const realCostPerKm =
+    spanKm > 0
+      ? Math.round((totalService + totalFuel) / spanKm)
+      : fuelMetrics.averageCostPerKm;
+
+  return {
+    totalService,
+    totalFuel,
+    annualTax,
+    totalTco,
+    monthlyAverage,
+    realCostPerKm,
+    averageKmPerLiter: fuelMetrics.averageKmPerLiter,
+    spanKm,
+    spanMonths,
+  };
 }

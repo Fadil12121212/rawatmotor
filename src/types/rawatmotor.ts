@@ -57,6 +57,8 @@ export interface ServiceLog {
   items: ServiceLogItem[];
   totalCost: number;
   notes: string;
+  workshopSessionCode?: string;
+  mechanicVerified?: boolean;
 }
 
 export interface FuelLog {
@@ -79,6 +81,11 @@ export interface OdometerPoint {
   note?: string;
 }
 
+export interface RoutePoint {
+  lat: number;
+  lon: number;
+}
+
 export interface TripLog {
   id: string;
   date: string; // YYYY-MM-DD
@@ -88,6 +95,8 @@ export interface TripLog {
   avgSpeedKmh: number;
   startOdometer: number;
   endOdometer: number;
+  routePoints?: RoutePoint[];
+  routeName?: string;
 }
 
 export interface BikeSpecs {
