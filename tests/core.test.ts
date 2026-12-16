@@ -26,6 +26,13 @@ import {
 import { getOilRecommendationForVehicle } from "@/lib/oilRecommendations";
 import { createSmartPresetComponents } from "@/lib/presets";
 import {
+  CERTIFICATE_DISCLAIMER,
+  CERTIFICATE_FOOTER_LEFT,
+  CERTIFICATE_FOOTER_RIGHT,
+  formatWorkshopServiceTag,
+} from "@/lib/certificateText";
+import { wrapTextLines } from "@/lib/textWrap";
+import {
   parseBackupPayloadText,
   shouldRemindBackup,
 } from "@/lib/storage";
@@ -646,4 +653,60 @@ test("parseBackupPayloadText imports legacy JSON safely and preserves lastServic
   assert.equal(v.components[0].hasServiceHistory, false);
   assert.equal(v.components[1].lastServiceKm, 8000);
   assert.equal(v.components[1].hasServiceHistory, true);
+});
+
+test("certificate display texts do not contain 'verified' or 'terverifikasi' claims", () => {
+  const texts = [
+    CERTIFICATE_FOOTER_LEFT,
+    CERTIFICATE_FOOTER_RIGHT,
+    CERTIFICATE_DISCLAIMER,
+    formatWorkshopServiceTag("RM-4350"),
+  ];
+  for (const t of texts) {
+    assert.equal(/verified|terverifikasi/i.test(t), false, `Found forbidden word in: ${t}`);
+  }
+  assert.ok(formatWorkshopServiceTag("RM-4350").includes("Dicatat via Mode Bengkel"));
+  assert.ok(CERTIFICATE_FOOTER_RIGHT.includes("CATATAN MANDIRI"));
+  assert.ok(CERTIFICATE_DISCLAIMER.includes("tidak diverifikasi pihak ketiga"));
+});
+
+test("wrapTextLines wraps words, breaks long single words by char, handles special chars, and adds ellipsis only on overflow", () => {
+  const measure10 = (s: string) => s.length * 10;
+
+  // Empty & whitespace
+  assert.deepEqual(wrapTextLines("", 100, measure10, 2), []);
+  assert.deepEqual(wrapTextLines("   ", 100, measure10, 2), []);
+
+  // Exact boundary width (10 chars * 10 = 100px) -> 1 line, NO ellipsis
+  assert.deepEqual(wrapTextLines("B 1234 ABC", 100, measure10, 2), [
+    "B 1234 ABC",
+  ]);
+
+  // Single very long word > maxWidth -> split by character
+  const longWord = wrapTextLines("Throttle&Injektor12345", 100, measure10, 2);
+  assert.equal(longWord.length, 2);
+  assert.equal(longWord[0], "Throttle&I");
+  assert.ok(longWord[1].endsWith("…"));
+  assert.ok(measure10(longWord[1]) <= 100);
+
+  // maxLines = 1
+  const oneLine = wrapTextLines(
+    "Motor Harian — Matic 125cc · B 1234 ABC",
+    150,
+    measure10,
+    1
+  );
+  assert.equal(oneLine.length, 1);
+  assert.ok(oneLine[0].endsWith("…"));
+  assert.ok(measure10(oneLine[0]) <= 150);
+
+  // Symbols "—", "·", "&", numbers without overflow -> no ellipsis
+  const exactFit2Lines = wrapTextLines(
+    "Throttle & Injektor — 125cc · 2026",
+    200,
+    measure10,
+    2
+  );
+  assert.equal(exactFit2Lines.length, 2);
+  assert.equal(exactFit2Lines.join("").includes("…"), false);
 });

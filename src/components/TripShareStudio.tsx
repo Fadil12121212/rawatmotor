@@ -197,7 +197,7 @@ export function TripShareStudio({
 
   useEffect(() => {
     if (canvasRef.current) {
-      renderShareCardCanvas(
+      void renderShareCardCanvas(
         canvasRef.current,
         selectedFormat,
         vehicle,

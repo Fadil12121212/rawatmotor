@@ -108,7 +108,7 @@ function createSampleVehicle(): Vehicle {
         id: "srv-sample-2",
         date: d75Ago,
         odometer: 8000,
-        workshop: "Bengkel Resmi Terpadu",
+        workshop: "Bengkel Terpadu Jaya",
         items: [
           { componentId: "oli", componentName: "Oli Mesin", cost: 65000 },
           {
