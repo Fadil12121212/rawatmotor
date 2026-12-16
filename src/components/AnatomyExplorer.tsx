@@ -421,6 +421,44 @@ export function AnatomyExplorer({
                 </span>
               </div>
 
+              {/* Clean Two-Column Replacement & Schedule Summary */}
+              <div className="mt-4 grid grid-cols-1 gap-3 border-t border-border-studio pt-4 sm:grid-cols-2">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    Terakhir Diganti
+                  </div>
+                  <div className="num-mono mt-1 text-xs font-semibold text-text-primary">
+                    {focusedEval.daysSinceReplacedLabel} ·{" "}
+                    {focusedEval.lastReplacedFormatted}
+                  </div>
+                  <div className="num-mono text-[11px] text-text-secondary">
+                    pada {formatNumber(focusedEval.component.lastServiceKm)} km
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    Jadwal Ganti Berikutnya
+                  </div>
+                  <div className="num-mono mt-1 text-xs font-semibold text-text-primary">
+                    {focusedEval.kmRemaining <= 0
+                      ? `Terlewat ${formatNumber(
+                          Math.abs(focusedEval.kmRemaining)
+                        )} km`
+                      : `${formatNumber(focusedEval.kmRemaining)} km lagi`}{" "}
+                    /{" "}
+                    {focusedEval.daysRemaining <= 0
+                      ? `terlewat ${formatNumber(
+                          Math.abs(focusedEval.daysRemaining)
+                        )} hari`
+                      : `${formatNumber(focusedEval.daysRemaining)} hari lagi`}
+                  </div>
+                  <div className="num-mono text-[11px] text-text-secondary">
+                    Perkiraan {focusedEval.dueDateFormatted} ·{" "}
+                    {focusedEval.dueReason}
+                  </div>
+                </div>
+              </div>
+
               {/* Inspection Facts (Clean Horizontal Dividers) */}
               <div className="mt-5 divide-y divide-border-studio border-t border-border-studio">
                 <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-baseline sm:gap-4">

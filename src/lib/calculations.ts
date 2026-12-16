@@ -155,11 +155,27 @@ export function evaluateComponent(
   const estimatedDaysUntilDue = Math.min(daysUntilKmDue, daysUntilTimeDue);
   const nextServiceDate = addDaysISO(todayISO, estimatedDaysUntilDue);
 
+  const daysSinceReplaced = daysElapsed;
+  const daysSinceReplacedLabel =
+    daysSinceReplaced <= 0
+      ? "Hari ini"
+      : `${formatNumber(daysSinceReplaced)} hari lalu`;
+  const lastReplacedFormatted = formatDateID(component.lastServiceDate);
+  const dueDateFormatted = formatDateID(nextServiceDate);
+  const dueReason =
+    triggerBy === "km"
+      ? "Batas KM lebih dekat"
+      : "Batas waktu bulan lebih dekat";
+
   return {
     component,
     kmUsed,
+    kmSinceReplaced: kmUsed,
     kmRemaining,
     daysElapsed,
+    daysSinceReplaced,
+    daysSinceReplacedLabel,
+    lastReplacedFormatted,
     daysRemaining,
     kmRatio,
     timeRatio,
@@ -169,6 +185,8 @@ export function evaluateComponent(
     triggerBy,
     triggerLabel,
     nextServiceDate,
+    dueDateFormatted,
+    dueReason,
     estimatedDaysUntilDue,
   };
 }

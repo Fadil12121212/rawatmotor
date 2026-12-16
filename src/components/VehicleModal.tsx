@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
-import { BIKE_MODELS, BikeModelSpec } from "@/lib/bikeModels";
+import {
+  BIKE_MODELS,
+  BikeModelSpec,
+  formatPlainModelTag,
+} from "@/lib/bikeModels";
 import {
   PresetOptions,
   VEHICLE_CLASSES,
@@ -464,21 +468,21 @@ export function VehicleModal({
                         key={m.id}
                         type="button"
                         onClick={() => handleSelectModel(m)}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs ${
                           active
                             ? "bg-accent font-semibold text-white"
                             : "text-text-primary hover:bg-bg-secondary"
                         }`}
                       >
-                        <span>
+                        <span className="min-w-0 font-medium">
                           {m.brand} {m.modelName}
                         </span>
                         <span
-                          className={`num-mono text-[10px] ${
-                            active ? "text-white/85" : "text-text-muted"
+                          className={`num-mono shrink-0 text-[10px] ${
+                            active ? "text-white/90" : "text-text-muted"
                           }`}
                         >
-                          {m.ccOrWatt} · {m.coolingSystem}
+                          {formatPlainModelTag(m)}
                         </span>
                       </button>
                     );
@@ -506,7 +510,7 @@ export function VehicleModal({
                 )}
 
                 {selectedModelId === "other" && (
-                  <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+                  <div className="grid max-h-44 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
                     {VEHICLE_CLASSES.map((cls) => {
                       const active = vehicleClass === cls.id;
                       return (
@@ -514,13 +518,13 @@ export function VehicleModal({
                           key={cls.id}
                           type="button"
                           onClick={() => setVehicleClass(cls.id)}
-                          className={`rounded-lg border p-2 text-left transition-colors ${
+                          className={`rounded-lg border px-3 py-2 text-left transition-colors ${
                             active
                               ? "border-accent bg-accent/10"
                               : "border-border-studio bg-bg-main hover:bg-bg-secondary"
                           }`}
                         >
-                          <div className="text-[11px] font-semibold text-text-primary">
+                          <div className="text-[11px] font-semibold leading-snug text-text-primary">
                             {cls.label}
                           </div>
                         </button>

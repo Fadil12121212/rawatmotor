@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  Bell,
   CalendarPlus,
   Check,
   Cog,
@@ -28,7 +29,10 @@ import {
   getCriticalBrakeAlerts,
   getTodayISO,
 } from "@/lib/calculations";
-import { downloadStnkReminderIcs } from "@/lib/icsCalendar";
+import {
+  downloadServiceReminderIcs,
+  downloadStnkReminderIcs,
+} from "@/lib/icsCalendar";
 import {
   ComponentCategory,
   ComponentEvaluation,
@@ -37,7 +41,7 @@ import {
   PaintColorId,
   Vehicle,
 } from "@/types/rawatmotor";
-import { getStatusBarColor } from "@/components/StatusBadge";
+import { StatusBadge, getStatusBarColor } from "@/components/StatusBadge";
 import { BikeStage } from "@/components/BikeStage";
 
 interface GarageDashboardProps {
@@ -653,38 +657,110 @@ export function GarageDashboard({
         </div>
       )}
 
+      {/* 2b. Nearest Service Reminder Strip (when Segera Ganti / Terlewat exists) */}
+      {(() => {
+        const nearestDue = sortedEval.find(
+          (ev) => ev.status === "Terlewat" || ev.status === "Segera Ganti"
+        );
+        if (!nearestDue) return null;
+        const isOverdue = nearestDue.status === "Terlewat";
+        return (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
+              isOverdue
+                ? "border-[#E11D48]/30 bg-[#E11D48]/8 text-text-primary"
+                : "border-[#D97706]/30 bg-[#D97706]/8 text-text-primary"
+            }`}
+          >
+            <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+              <Bell
+                className={`mt-0.5 h-4 w-4 shrink-0 sm:mt-0 ${
+                  isOverdue ? "text-[#E11D48]" : "text-[#D97706]"
+                }`}
+              />
+              <span className="leading-snug">
+                <strong className="font-bold">Pengingat Servis:</strong>{" "}
+                <strong className="font-semibold">
+                  {nearestDue.component.name}
+                </strong>{" "}
+                {isOverdue ? (
+                  <>
+                    sudah jatuh tempo ({nearestDue.triggerLabel} · Target{" "}
+                    <span className="num-mono font-semibold">
+                      {nearestDue.dueDateFormatted}
+                    </span>
+                    )
+                  </>
+                ) : (
+                  <>
+                    harus diganti dalam{" "}
+                    <span className="num-mono font-semibold">
+                      {formatNumber(Math.max(0, nearestDue.kmRemaining))} km
+                    </span>{" "}
+                    atau{" "}
+                    <span className="num-mono font-semibold">
+                      {formatNumber(Math.max(0, nearestDue.daysRemaining))} hari
+                    </span>{" "}
+                    (Perkiraan{" "}
+                    <span className="num-mono font-semibold">
+                      {nearestDue.dueDateFormatted}
+                    </span>
+                    )
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadServiceReminderIcs(activeVehicle, evaluations)
+                }
+                className="inline-flex items-center gap-1.5 rounded-full border border-border-studio bg-bg-card px-3 py-1.5 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent"
+              >
+                <CalendarPlus className="h-3.5 w-3.5" />
+                <span>Simpan ke Kalender (.ics)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onQuickService(nearestDue.component.id)}
+                className="rounded-full bg-accent px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-accent-hover"
+              >
+                Catat Ganti
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* 3. Bento Grid Component Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {visibleEval.map((ev) => {
           const c = ev.component;
-          const statusWord =
-            ev.status === "Aman"
-              ? "Sisa"
-              : ev.status === "Segera Ganti"
-              ? "Perlu Ganti"
-              : "Terlewat";
-          const statusColor =
-            ev.status === "Aman"
-              ? "text-text-muted"
-              : ev.status === "Segera Ganti"
-              ? "text-[#D97706]"
-              : "text-[#E11D48]";
+          const kmHeadline =
+            ev.kmRemaining <= 0
+              ? `Terlewat ${formatNumber(Math.abs(ev.kmRemaining))} km`
+              : `${formatNumber(ev.kmRemaining)} km lagi`;
+          const daySubline =
+            ev.daysRemaining <= 0
+              ? `terlewat ${formatNumber(Math.abs(ev.daysRemaining))} hari`
+              : `atau ${formatNumber(ev.daysRemaining)} hari lagi`;
 
           return (
             <div
               key={c.id}
-              className="group flex flex-col justify-between gap-4 rounded-2xl border border-border-studio bg-bg-card p-5"
+              className="group flex flex-col justify-between gap-3 rounded-2xl border border-border-studio bg-bg-card p-5"
             >
-              {/* Top: Icon + Short Name + Catat Ganti button */}
+              {/* Baris 1: Ikon + Nama + Catat Ganti */}
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <CategoryIcon category={c.category} />
-                  <h3 className="text-sm font-bold text-text-primary">
+                  <h3 className="truncate text-sm font-bold text-text-primary">
                     {shortPartName(c.name)}
                   </h3>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => openAdjustModal(c)}
@@ -713,22 +789,20 @@ export function GarageDashboard({
                 </div>
               </div>
 
-              {/* Middle: Remaining KM + Short Status */}
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="num-mono text-2xl font-extrabold tracking-tight text-text-primary">
-                  {ev.kmRemaining <= 0
-                    ? `-${formatNumber(Math.abs(ev.kmRemaining))}`
-                    : formatNumber(ev.kmRemaining)}{" "}
-                  <span className="text-xs font-semibold text-text-muted">
-                    km
-                  </span>
-                </span>
-                <span className={`text-xs font-bold ${statusColor}`}>
-                  {statusWord}
-                </span>
+              {/* Baris 2: Pengingat Utama (Sisa KM & Hari + Badge Status) */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="num-mono text-lg font-extrabold tracking-tight text-text-primary">
+                    {kmHeadline}
+                  </div>
+                  <div className="num-mono text-[11px] font-medium text-text-secondary">
+                    {daySubline}
+                  </div>
+                </div>
+                <StatusBadge status={ev.status} />
               </div>
 
-              {/* Bottom: Thick Progress Bar */}
+              {/* Baris 3: Bilah Progres */}
               <div className="h-2 w-full overflow-hidden rounded-full bg-bg-secondary">
                 <div
                   className={`h-full rounded-full ${getStatusBarColor(
@@ -736,6 +810,11 @@ export function GarageDashboard({
                   )}`}
                   style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
                 />
+              </div>
+
+              {/* Baris 4: Catatan Waktu Ringkas 1 Baris */}
+              <div className="num-mono truncate text-[11px] text-[#71717A]">
+                Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted}) · Target ganti {ev.dueDateFormatted}
               </div>
             </div>
           );
@@ -869,15 +948,20 @@ export function GarageDashboard({
                       </div>
                     </div>
 
-                    <div className="flex items-baseline justify-between text-xs">
-                      <span className="num-mono font-bold text-text-primary">
-                        {ev.kmRemaining <= 0
-                          ? `-${formatNumber(Math.abs(ev.kmRemaining))} km`
-                          : `${formatNumber(ev.kmRemaining)} km`}
-                      </span>
-                      <span className="num-mono font-semibold text-text-muted">
-                        {ev.remainingPct}%
-                      </span>
+                    <div className="flex items-start justify-between gap-2 text-xs">
+                      <div>
+                        <span className="num-mono font-bold text-text-primary">
+                          {ev.kmRemaining <= 0
+                            ? `Terlewat ${formatNumber(Math.abs(ev.kmRemaining))} km`
+                            : `${formatNumber(ev.kmRemaining)} km lagi`}
+                        </span>
+                        <span className="num-mono ml-1.5 text-[11px] text-text-secondary">
+                          {ev.daysRemaining <= 0
+                            ? `(terlewat ${formatNumber(Math.abs(ev.daysRemaining))} hari)`
+                            : `(atau ${formatNumber(ev.daysRemaining)} hari lagi)`}
+                        </span>
+                      </div>
+                      <StatusBadge status={ev.status} />
                     </div>
 
                     <div className="h-2 w-full overflow-hidden rounded-full bg-bg-secondary">
@@ -887,6 +971,10 @@ export function GarageDashboard({
                         )}`}
                         style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
                       />
+                    </div>
+
+                    <div className="num-mono text-[11px] text-[#71717A]">
+                      Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted}) · Target ganti {ev.dueDateFormatted}
                     </div>
                   </div>
                 );

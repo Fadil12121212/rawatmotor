@@ -1,5 +1,5 @@
-import { formatRupiah } from "@/lib/calculations";
-import { Vehicle } from "@/types/rawatmotor";
+import { formatNumber, formatRupiah } from "@/lib/calculations";
+import { ComponentEvaluation, Vehicle } from "@/types/rawatmotor";
 
 function escapeIcsText(text: string): string {
   return text
@@ -40,9 +40,22 @@ function buildVEvent(params: {
   dateISO: string;
   summary: string;
   description: string;
+  alarms?: { trigger: string; label: string }[];
 }): string[] {
   const dtStart = toIcsDate(params.dateISO);
   const dtEnd = nextDayIcsDate(params.dateISO);
+  const alarms = params.alarms ?? [
+    { trigger: "-P14D", label: "H-14" },
+    { trigger: "-P3D", label: "H-3" },
+  ];
+
+  const alarmLines = alarms.flatMap((alarm) => [
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${escapeIcsText(`Pengingat ${alarm.label}: ${params.summary}`)}`,
+    `TRIGGER:${alarm.trigger}`,
+    "END:VALARM",
+  ]);
 
   return [
     "BEGIN:VEVENT",
@@ -52,16 +65,7 @@ function buildVEvent(params: {
     `DTEND;VALUE=DATE:${dtEnd}`,
     `SUMMARY:${escapeIcsText(params.summary)}`,
     `DESCRIPTION:${escapeIcsText(params.description)}`,
-    "BEGIN:VALARM",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${escapeIcsText(`Pengingat H-14: ${params.summary}`)}`,
-    "TRIGGER:-P14D",
-    "END:VALARM",
-    "BEGIN:VALARM",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${escapeIcsText(`Pengingat H-3: ${params.summary}`)}`,
-    "TRIGGER:-P3D",
-    "END:VALARM",
+    ...alarmLines,
     "END:VEVENT",
   ];
 }
@@ -142,6 +146,66 @@ export function downloadStnkReminderIcs(vehicle: Vehicle): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = `pengingat-stnk-${slug}.ics`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function buildServiceReminderIcsContent(
+  vehicle: Vehicle,
+  evaluations: ComponentEvaluation[]
+): string {
+  const stamp = formatUtcStamp();
+  const lines: string[] = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//RawatMotor//mrfdl//ID",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:Jadwal Servis ${escapeIcsText(vehicle.name)}`,
+  ];
+
+  const targets = [...evaluations]
+    .sort((a, b) => b.maxRatio - a.maxRatio)
+    .slice(0, 8);
+
+  for (const ev of targets) {
+    const kmInfo =
+      ev.kmRemaining <= 0
+        ? `Terlewat ${formatNumber(Math.abs(ev.kmRemaining))} km`
+        : `Sisa ${formatNumber(ev.kmRemaining)} km`;
+    lines.push(
+      ...buildVEvent({
+        uid: `srv-${vehicle.id}-${ev.component.id}-${toIcsDate(
+          ev.nextServiceDate
+        )}@rawatmotor.mrfdl`,
+        stamp,
+        dateISO: ev.nextServiceDate,
+        summary: `Ganti ${ev.component.name} · ${vehicle.name}`,
+        description: `Pengingat jadwal servis ${ev.component.name} untuk ${vehicle.name} (${vehicle.plateNumber}).\nStatus: ${ev.status} (${kmInfo})\nTerakhir diganti: ${ev.daysSinceReplacedLabel} (${ev.lastReplacedFormatted})\nPerkiraan biaya: ${formatRupiah(ev.component.estimatedCost)}`,
+        alarms: [
+          { trigger: "-P7D", label: "H-7" },
+          { trigger: "-P1D", label: "H-1" },
+        ],
+      })
+    );
+  }
+
+  lines.push("END:VCALENDAR", "");
+  return lines.join("\r\n");
+}
+
+export function downloadServiceReminderIcs(
+  vehicle: Vehicle,
+  evaluations: ComponentEvaluation[]
+): void {
+  if (evaluations.length === 0) return;
+  const content = buildServiceReminderIcsContent(vehicle, evaluations);
+  const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const slug = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `pengingat-servis-${slug}.ics`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

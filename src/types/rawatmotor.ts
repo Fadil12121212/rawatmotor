@@ -159,8 +159,12 @@ export interface RawatMotorBackupPayload {
 export interface ComponentEvaluation {
   component: MaintenanceComponent;
   kmUsed: number;
+  kmSinceReplaced: number;
   kmRemaining: number;
   daysElapsed: number;
+  daysSinceReplaced: number;
+  daysSinceReplacedLabel: string;
+  lastReplacedFormatted: string;
   daysRemaining: number;
   kmRatio: number;
   timeRatio: number;
@@ -170,6 +174,8 @@ export interface ComponentEvaluation {
   triggerBy: "km" | "time";
   triggerLabel: string;
   nextServiceDate: string; // YYYY-MM-DD
+  dueDateFormatted: string;
+  dueReason: string;
   estimatedDaysUntilDue: number;
 }
 

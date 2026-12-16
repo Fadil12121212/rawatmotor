@@ -30,6 +30,32 @@ export interface BikeModelSpec {
   specs: BikeSpecs;
 }
 
+export function formatPlainModelTag(m: BikeModelSpec): string {
+  if (m.category === "motor-listrik" || m.coolingSystem === "Listrik") {
+    return "Listrik · Tanpa Oli & Busi";
+  }
+
+  const numericStr = m.ccOrWatt.replace(",", ".").replace(/[^0-9.]/g, "");
+  const num = parseFloat(numericStr);
+  let ccLabel = m.ccOrWatt;
+
+  if (!Number.isNaN(num) && num > 0) {
+    if (num >= 156 && num <= 162) {
+      ccLabel = "160cc";
+    } else if (num >= 275 && num <= 305) {
+      ccLabel = "300cc";
+    } else {
+      const rounded = Math.round(num / 5) * 5;
+      ccLabel = `${rounded}cc`;
+    }
+  }
+
+  const coolingLabel =
+    m.coolingSystem === "Cairan" ? "Pakai Radiator" : "Tanpa Radiator";
+
+  return `${ccLabel} · ${coolingLabel}`;
+}
+
 interface CompactModelInput {
   id: string;
   brand: BikeBrand;
