@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Download,
   Fuel,
   Plus,
   Route,
+  Share2,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -21,6 +23,7 @@ import {
   ShareCardFormat,
   downloadShareCardPNG,
   renderShareCardCanvas,
+  shareShareCardPNG,
 } from "@/lib/shareCardCanvas";
 import {
   exportFullBackupJson,
@@ -49,6 +52,8 @@ interface TripShareStudioProps {
   bikePhotoDataUrl: string | null;
   averageKmPerLiter: number | null;
   averageCostPerKm: number | null;
+  lastBackupAt: string | null;
+  backupReminderActive: boolean;
   onAddTrip: (trip: TripLog) => void;
   onDeleteTrip: (tripId: string) => void;
   onAddFuelLog: (log: FuelLog) => void;
@@ -62,6 +67,8 @@ export function TripShareStudio({
   bikePhotoDataUrl,
   averageKmPerLiter,
   averageCostPerKm,
+  lastBackupAt,
+  backupReminderActive,
   onAddTrip,
   onDeleteTrip,
   onAddFuelLog,
@@ -72,14 +79,30 @@ export function TripShareStudio({
   const [tripDistance, setTripDistance] = useState("");
   const [tripDuration, setTripDuration] = useState("");
 
+  const prevFuelOdo = useMemo(() => {
+    if (!vehicle.fuelLogs || vehicle.fuelLogs.length === 0) return null;
+    return Math.max(
+      ...vehicle.fuelLogs.map((f) => f.odometerKm ?? f.odometer)
+    );
+  }, [vehicle.fuelLogs]);
+
   // Fuel compact form
   const [fuelType, setFuelType] = useState(FUEL_PRICE_PRESETS[1].name);
   const [pricePerLiter, setPricePerLiter] = useState(
     String(FUEL_PRICE_PRESETS[1].pricePerLiter)
   );
   const [fuelCost, setFuelCost] = useState("50000");
+  const [fuelOdometer, setFuelOdometer] = useState(
+    String(vehicle.currentOdometer)
+  );
+  const [fuelDistance, setFuelDistance] = useState(() =>
+    prevFuelOdo !== null && vehicle.currentOdometer >= prevFuelOdo
+      ? String(vehicle.currentOdometer - prevFuelOdo)
+      : ""
+  );
   const [isFullTank, setIsFullTank] = useState(true);
   const [fuelFeedback, setFuelFeedback] = useState<string | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
 
   const [backupStatus, setBackupStatus] = useState<{
     type: "ok" | "err";
@@ -203,17 +226,26 @@ export function TripShareStudio({
     const price = Math.max(1000, Math.round(Number(pricePerLiter) || 12100));
     const total = Math.max(1000, Math.round(Number(fuelCost) || 50000));
     const liters = Math.round((total / price) * 100) / 100;
+    const parsedOdo = Math.max(
+      0,
+      Math.round(Number(fuelOdometer) || vehicle.currentOdometer)
+    );
+    const parsedDist = Math.max(0, Math.round(Number(fuelDistance) || 0));
 
     onAddFuelLog({
       id: createUniqueId("fuel"),
       date: getTodayISO(),
-      odometer: vehicle.currentOdometer,
+      odometer: parsedOdo,
+      odometerKm: parsedOdo,
+      distanceKm: parsedDist > 0 ? parsedDist : undefined,
       fuelType,
       pricePerLiter: price,
       liters,
       totalCost: total,
       isFullTank,
     });
+    setFuelOdometer(String(parsedOdo));
+    setFuelDistance("");
     setFuelFeedback(`${formatNumber(liters, 2)} L ${fuelType} dicatat`);
     setTimeout(() => setFuelFeedback(null), 2500);
   };
@@ -402,6 +434,56 @@ export function TripShareStudio({
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                Odometer Saat Isi (km)
+              </label>
+              <input
+                type="number"
+                value={fuelOdometer}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFuelOdometer(val);
+                  if (prevFuelOdo !== null) {
+                    const num = Number(val);
+                    if (!Number.isNaN(num) && num >= prevFuelOdo) {
+                      setFuelDistance(String(Math.round(num - prevFuelOdo)));
+                    } else {
+                      setFuelDistance("");
+                    }
+                  }
+                }}
+                min={0}
+                placeholder="14350"
+                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                Jarak Tempuh (km)
+              </label>
+              <input
+                type="number"
+                value={fuelDistance}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFuelDistance(val);
+                  if (prevFuelOdo !== null) {
+                    const num = Number(val);
+                    if (!Number.isNaN(num) && num >= 0) {
+                      setFuelOdometer(String(prevFuelOdo + Math.round(num)));
+                    }
+                  }
+                }}
+                min={0}
+                placeholder="Otomatis / isi km"
+                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
             <input
               type="number"
               value={fuelCost}
@@ -566,8 +648,8 @@ export function TripShareStudio({
                         {log.isFullTank ? " (Full Tank)" : " (Parsial)"}
                       </div>
                       <div className="num-mono text-[11px] text-text-muted">
-                        {formatDateID(log.date)} · {formatNumber(log.odometer)}{" "}
-                        km
+                        {formatDateID(log.date)} ·{" "}
+                        {formatNumber(log.odometerKm ?? log.odometer)} km
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -594,8 +676,31 @@ export function TripShareStudio({
           )}
         </div>
 
-        {/* Export / Import JSON (with IndexedDB Photos) */}
+        {/* Export / Import JSON (with IndexedDB Photos) + Periodic Reminder */}
         <div className="space-y-2.5 rounded-2xl border border-border-studio bg-bg-card p-4">
+          {backupReminderActive ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D97706]/35 bg-[#D97706]/10 px-3 py-2 text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-[#B45309] dark:text-[#FBBF24]">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Belum dicadangkan · Simpan .JSON agar data &amp; foto aman
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isExporting || isImporting}
+                onClick={handleExportClick}
+                className="rounded-full bg-[#D97706] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#B45309] disabled:opacity-50"
+              >
+                Cadangkan Sekarang
+              </button>
+            </div>
+          ) : lastBackupAt ? (
+            <div className="num-mono text-[11px] text-text-muted">
+              Terakhir dicadangkan: {formatDateID(lastBackupAt)}
+            </div>
+          ) : null}
+
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -672,22 +777,47 @@ export function TripShareStudio({
           />
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            downloadShareCardPNG(
-              selectedFormat,
-              vehicle,
-              activeTrip,
-              evaluations,
-              bikePhotoDataUrl
-            )
-          }
-          className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-bold text-white hover:bg-accent-hover"
-        >
-          <Download className="h-4 w-4" />
-          Unduh PNG
-        </button>
+        <div className="mt-4 flex items-center gap-2.5">
+          <button
+            type="button"
+            disabled={isSharing}
+            onClick={async () => {
+              setIsSharing(true);
+              try {
+                await shareShareCardPNG(
+                  selectedFormat,
+                  vehicle,
+                  activeTrip,
+                  evaluations,
+                  bikePhotoDataUrl
+                );
+              } finally {
+                setIsSharing(false);
+              }
+            }}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] px-4 text-xs font-bold text-white transition-colors hover:bg-[#115E59] disabled:opacity-50"
+          >
+            <Share2 className="h-4 w-4" />
+            <span>{isSharing ? "Menyiapkan..." : "Bagikan"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              downloadShareCardPNG(
+                selectedFormat,
+                vehicle,
+                activeTrip,
+                evaluations,
+                bikePhotoDataUrl
+              )
+            }
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-border-studio bg-bg-main px-4 text-xs font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent"
+          >
+            <Download className="h-4 w-4" />
+            <span>Unduh PNG</span>
+          </button>
+        </div>
       </div>
     </div>
   );

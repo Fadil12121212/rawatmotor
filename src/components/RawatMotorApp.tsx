@@ -12,7 +12,12 @@ import {
   Sun,
   Wrench,
 } from "lucide-react";
-import { THEME_KEY, loadStore, saveStore } from "@/lib/storage";
+import {
+  THEME_KEY,
+  loadStore,
+  saveStore,
+  shouldRemindBackup,
+} from "@/lib/storage";
 import {
   deleteBikePhoto,
   loadBikePhoto,
@@ -321,6 +326,28 @@ export function RawatMotorApp() {
     }));
   };
 
+  const handleUpdateComponentInterval = (
+    componentId: string,
+    intervalKm: number,
+    intervalMonths: number
+  ) => {
+    updateActiveVehicle((v) => ({
+      ...v,
+      components: v.components.map((c) =>
+        c.id === componentId
+          ? {
+              ...c,
+              defaultIntervalKm: c.defaultIntervalKm ?? c.intervalKm,
+              defaultIntervalMonths:
+                c.defaultIntervalMonths ?? c.intervalMonths,
+              intervalKm: Math.max(100, Math.round(intervalKm)),
+              intervalMonths: Math.max(1, Math.round(intervalMonths)),
+            }
+          : c
+      ),
+    }));
+  };
+
   const handleDeleteComponent = (componentId: string) => {
     updateActiveVehicle((v) => ({
       ...v,
@@ -329,9 +356,10 @@ export function RawatMotorApp() {
   };
 
   const handleAddFuelLog = (log: FuelLog) => {
+    const effectiveOdo = log.odometerKm ?? log.odometer;
     updateActiveVehicle((v) => ({
       ...v,
-      currentOdometer: Math.max(v.currentOdometer, log.odometer),
+      currentOdometer: Math.max(v.currentOdometer, effectiveOdo),
       fuelLogs: [...v.fuelLogs, log],
     }));
   };
@@ -635,6 +663,7 @@ export function RawatMotorApp() {
                 onQuickService={openQuickService}
                 onAddComponent={handleAddComponent}
                 onUpdateComponent={handleUpdateComponent}
+                onUpdateComponentInterval={handleUpdateComponentInterval}
                 onDeleteComponent={handleDeleteComponent}
               />
             )}
@@ -647,6 +676,7 @@ export function RawatMotorApp() {
                 onOpenPhotoModal={() => setPhotoModalOpen(true)}
                 onSavePinPosition={handleSavePinPosition}
                 onQuickService={openQuickService}
+                onUpdateComponentInterval={handleUpdateComponentInterval}
               />
             )}
 
@@ -658,6 +688,8 @@ export function RawatMotorApp() {
                 bikePhotoDataUrl={activePhotoUrl}
                 averageKmPerLiter={fuelMetrics.averageKmPerLiter}
                 averageCostPerKm={fuelMetrics.averageCostPerKm}
+                lastBackupAt={store.lastBackupAt}
+                backupReminderActive={shouldRemindBackup(store)}
                 onAddTrip={handleAddTrip}
                 onDeleteTrip={handleDeleteTrip}
                 onAddFuelLog={handleAddFuelLog}

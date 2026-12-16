@@ -265,8 +265,10 @@ export function calculateFuelSegments(fuelLogs: FuelLog[]): {
     };
   }
 
+  const getOdo = (l: FuelLog) => l.odometerKm ?? l.odometer;
+
   const sorted = [...fuelLogs].sort(
-    (a, b) => a.odometer - b.odometer || a.date.localeCompare(b.date)
+    (a, b) => getOdo(a) - getOdo(b) || a.date.localeCompare(b.date)
   );
 
   const segments: FuelSegment[] = [];
@@ -278,21 +280,27 @@ export function calculateFuelSegments(fuelLogs: FuelLog[]): {
 
     if (lastFullIndex !== -1) {
       const startLog = sorted[lastFullIndex];
-      const distanceKm = log.odometer - startLog.odometer;
+      const startOdo = getOdo(startLog);
+      const endOdo = getOdo(log);
+      const odoDiff = endOdo - startOdo;
 
+      let fallbackDistance = 0;
       let segmentLiters = 0;
       let segmentCost = 0;
       for (let j = lastFullIndex + 1; j <= i; j++) {
         segmentLiters += sorted[j].liters;
         segmentCost += sorted[j].totalCost;
+        fallbackDistance += sorted[j].distanceKm ?? 0;
       }
+
+      const distanceKm = odoDiff > 0 ? odoDiff : fallbackDistance;
 
       if (distanceKm > 0 && segmentLiters > 0) {
         segments.push({
           id: log.id,
           date: log.date,
-          startOdometer: startLog.odometer,
-          endOdometer: log.odometer,
+          startOdometer: startOdo,
+          endOdometer: endOdo,
           distanceKm,
           liters: Math.round(segmentLiters * 100) / 100,
           totalCost: segmentCost,

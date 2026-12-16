@@ -1,6 +1,6 @@
-import { RawatMotorBackupPayload, RawatMotorStore, Vehicle } from "@/types/rawatmotor";
+import type { RawatMotorBackupPayload, RawatMotorStore, Vehicle } from "@/types/rawatmotor";
 import { createPresetComponents } from "@/lib/presets";
-import { addDaysISO, getTodayISO } from "@/lib/calculations";
+import { addDaysISO, diffDays, getTodayISO } from "@/lib/calculations";
 import {
   exportAllPhotosAsDataUrls,
   importPhotosFromDataUrls,
@@ -296,11 +296,48 @@ export async function exportFullBackupJson(): Promise<{
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("rawatmotor-storage-updated"));
+  }
+
   return {
     filename,
     vehicleCount: updated.vehicles.length,
     photoCount,
   };
+}
+
+export function shouldRemindBackup(
+  state: RawatMotorStore,
+  todayISO: string = getTodayISO()
+): boolean {
+  const vehicles = state.vehicles ?? [];
+  let totalLogs = 0;
+  let hasNewerLog = false;
+
+  for (const v of vehicles) {
+    const sLogs = v.serviceLogs ?? [];
+    const tLogs = v.tripLogs ?? [];
+    const fLogs = v.fuelLogs ?? [];
+    totalLogs += sLogs.length + tLogs.length + fLogs.length;
+
+    if (state.lastBackupAt) {
+      if (
+        sLogs.some((l) => l.date > state.lastBackupAt!) ||
+        tLogs.some((l) => l.date > state.lastBackupAt!) ||
+        fLogs.some((l) => l.date > state.lastBackupAt!)
+      ) {
+        hasNewerLog = true;
+      }
+    }
+  }
+
+  if (!state.lastBackupAt) {
+    return totalLogs >= 5;
+  }
+
+  const daysSince = diffDays(state.lastBackupAt, todayISO);
+  return daysSince > 30 && hasNewerLog;
 }
 
 export async function importFullBackupJson(file: File): Promise<{

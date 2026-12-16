@@ -34,6 +34,8 @@ export interface MaintenanceComponent {
   category: ComponentCategory;
   intervalKm: number;
   intervalMonths: number;
+  defaultIntervalKm?: number;
+  defaultIntervalMonths?: number;
   lastServiceKm: number;
   lastServiceDate: string; // YYYY-MM-DD
   estimatedCost: number;
@@ -61,6 +63,8 @@ export interface FuelLog {
   id: string;
   date: string; // YYYY-MM-DD
   odometer: number;
+  odometerKm?: number;
+  distanceKm?: number;
   fuelType: string;
   pricePerLiter: number;
   liters: number;

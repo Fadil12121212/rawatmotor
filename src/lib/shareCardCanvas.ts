@@ -735,3 +735,75 @@ export function downloadShareCardPNG(
     triggerDownload();
   }
 }
+
+export async function shareOrDownloadPng(
+  canvas: HTMLCanvasElement,
+  filename: string,
+  title: string,
+  text: string
+): Promise<"shared" | "downloaded" | "cancelled"> {
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), "image/png")
+  );
+
+  if (blob && typeof navigator !== "undefined") {
+    const file = new File([blob], filename, { type: "image/png" });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title,
+          text,
+        });
+        return "shared";
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return "cancelled";
+        }
+      }
+    }
+  }
+
+  const link = document.createElement("a");
+  link.download = filename;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+  return "downloaded";
+}
+
+export async function shareShareCardPNG(
+  format: ShareCardFormat,
+  vehicle: Vehicle,
+  trip: TripLog,
+  evaluations: ComponentEvaluation[],
+  bikePhotoDataUrl?: string | null
+): Promise<"shared" | "downloaded" | "cancelled"> {
+  const canvas = document.createElement("canvas");
+  const safeName = vehicle.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const filename = `rawatmotor-${format}-${safeName}-${getTodayISO()}.png`;
+  const title = `RawatMotor · ${vehicle.name}`;
+  const text = `Laporan perawatan & perjalanan ${vehicle.name} (${formatNumber(
+    vehicle.currentOdometer
+  )} km) — RawatMotor`;
+
+  const needsPhoto =
+    Boolean(bikePhotoDataUrl) &&
+    (format === "card-only" ||
+      format === "with-backdrop" ||
+      format === "sertifikat-rawat");
+
+  renderShareCardCanvas(
+    canvas,
+    format,
+    vehicle,
+    trip,
+    evaluations,
+    needsPhoto ? bikePhotoDataUrl : undefined
+  );
+
+  if (needsPhoto) {
+    await new Promise((r) => setTimeout(r, 140));
+  }
+
+  return shareOrDownloadPng(canvas, filename, title, text);
+}

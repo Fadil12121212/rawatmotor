@@ -16,7 +16,8 @@ import {
 } from "@/lib/icsCalendar";
 import { getOilRecommendationForVehicle } from "@/lib/oilRecommendations";
 import { createSmartPresetComponents } from "@/lib/presets";
-import type { Vehicle } from "@/types/rawatmotor";
+import { shouldRemindBackup } from "@/lib/storage";
+import type { RawatMotorStore, Vehicle } from "@/types/rawatmotor";
 
 function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {
@@ -196,4 +197,124 @@ test("icsCalendar emits valid RFC 5545 CRLF VCALENDAR with VALARM for STNK, SIM 
   assert.ok(srvIcs.includes("BEGIN:VEVENT"));
   assert.ok(srvIcs.includes("TRIGGER:-P7D"));
   assert.ok(srvIcs.includes("TRIGGER:-P1D"));
+});
+
+test("calculateFuelSegments supports odometerKm difference and distanceKm fallback", () => {
+  const byOdo = calculateFuelSegments([
+    {
+      id: "a1",
+      date: "2026-12-01",
+      odometer: 14000,
+      odometerKm: 14000,
+      liters: 4,
+      totalCost: 48400,
+      pricePerLiter: 12100,
+      isFullTank: true,
+      fuelType: "Pertamax",
+    },
+    {
+      id: "a2",
+      date: "2026-12-08",
+      odometer: 14250,
+      odometerKm: 14250,
+      liters: 5,
+      totalCost: 60500,
+      pricePerLiter: 12100,
+      isFullTank: true,
+      fuelType: "Pertamax",
+    },
+  ]);
+  assert.equal(byOdo.averageKmPerLiter, 50);
+
+  const byDist = calculateFuelSegments([
+    {
+      id: "b1",
+      date: "2026-12-01",
+      odometer: 14000,
+      liters: 4,
+      totalCost: 48400,
+      pricePerLiter: 12100,
+      isFullTank: true,
+      fuelType: "Pertamax",
+    },
+    {
+      id: "b2",
+      date: "2026-12-08",
+      odometer: 14000,
+      distanceKm: 200,
+      liters: 4,
+      totalCost: 48400,
+      pricePerLiter: 12100,
+      isFullTank: true,
+      fuelType: "Pertamax",
+    },
+  ]);
+  assert.equal(byDist.averageKmPerLiter, 50);
+});
+
+test("custom component interval updates evaluation and preserves defaultIntervalKm/Months for reset", () => {
+  const vehicle = makeVehicle();
+  const oli = vehicle.components.find((c) => c.name === "Oli Mesin")!;
+  assert.equal(oli.defaultIntervalKm, 2500);
+  assert.equal(oli.defaultIntervalMonths, 2);
+
+  const customComp = {
+    ...oli,
+    intervalKm: 4000,
+    intervalMonths: 4,
+  };
+  const customEval = evaluateComponent(customComp, 10000, 35, "2026-11-15");
+  assert.equal(customEval.kmRemaining, 2000);
+  assert.equal(customEval.status, "Aman");
+
+  const resetComp = {
+    ...customComp,
+    intervalKm: customComp.defaultIntervalKm ?? customComp.intervalKm,
+    intervalMonths: customComp.defaultIntervalMonths ?? customComp.intervalMonths,
+  };
+  const resetEval = evaluateComponent(resetComp, 10000, 35, "2026-11-15");
+  assert.equal(resetEval.kmRemaining, 500);
+  assert.equal(resetEval.status, "Segera Ganti");
+});
+
+test("shouldRemindBackup triggers at >= 5 logs without backup or > 30 days with newer logs", () => {
+  const baseStore = (
+    lastBackupAt: string | null,
+    fuelCount: number,
+    fuelDate = "2026-12-15"
+  ): RawatMotorStore => ({
+    version: 2,
+    activeVehicleId: "v-test",
+    hasSampleData: false,
+    lastBackupAt,
+    vehicles: [
+      makeVehicle({
+        fuelLogs: Array.from({ length: fuelCount }, (_, i) => ({
+          id: `f-${i}`,
+          date: fuelDate,
+          odometer: 10000 + i * 100,
+          liters: 3,
+          totalCost: 36300,
+          pricePerLiter: 12100,
+          isFullTank: true,
+          fuelType: "Pertamax",
+        })),
+      }),
+    ],
+  });
+
+  assert.equal(shouldRemindBackup(baseStore(null, 4), "2026-12-16"), false);
+  assert.equal(shouldRemindBackup(baseStore(null, 5), "2026-12-16"), true);
+  assert.equal(
+    shouldRemindBackup(baseStore("2026-12-01", 5, "2026-12-15"), "2026-12-16"),
+    false
+  );
+  assert.equal(
+    shouldRemindBackup(baseStore("2026-11-01", 5, "2026-10-30"), "2026-12-16"),
+    false
+  );
+  assert.equal(
+    shouldRemindBackup(baseStore("2026-11-01", 5, "2026-12-10"), "2026-12-16"),
+    true
+  );
 });

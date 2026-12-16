@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Lock, Move, Search, Wrench } from "lucide-react";
+import { Lock, Move, RotateCcw, Search, SlidersHorizontal, Wrench } from "lucide-react";
 import {
   formatDateID,
   formatNumber,
@@ -96,6 +96,11 @@ interface AnatomyExplorerProps {
   onOpenPhotoModal: () => void;
   onSavePinPosition: (areaId: string, pos: PinPosition) => void;
   onQuickService: (componentId: string) => void;
+  onUpdateComponentInterval: (
+    componentId: string,
+    intervalKm: number,
+    intervalMonths: number
+  ) => void;
 }
 
 export function AnatomyExplorer({
@@ -105,6 +110,7 @@ export function AnatomyExplorer({
   onOpenPhotoModal,
   onSavePinPosition,
   onQuickService,
+  onUpdateComponentInterval,
 }: AnatomyExplorerProps) {
   const [selectedArea, setSelectedArea] = useState<AreaId>("semua");
   const [focusedComponentId, setFocusedComponentId] = useState<string | null>(
@@ -113,6 +119,11 @@ export function AnatomyExplorer({
   const [searchQuery, setSearchQuery] = useState("");
   const [editPinsMode, setEditPinsMode] = useState(false);
   const [draggingArea, setDraggingArea] = useState<AreaId | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(
+    null
+  );
+  const [scheduleKm, setScheduleKm] = useState("");
+  const [scheduleMonths, setScheduleMonths] = useState("");
   const stageRef = useRef<HTMLDivElement>(null);
 
   const areaStats = useMemo(() => {
@@ -391,8 +402,26 @@ export function AnatomyExplorer({
                     · Perkiraan {formatDateID(focusedEval.nextServiceDate)}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={focusedEval.status} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editingScheduleId === focusedEval.component.id) {
+                        setEditingScheduleId(null);
+                      } else {
+                        setEditingScheduleId(focusedEval.component.id);
+                        setScheduleKm(String(focusedEval.component.intervalKm));
+                        setScheduleMonths(
+                          String(focusedEval.component.intervalMonths)
+                        );
+                      }
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border-studio bg-bg-main px-3 text-xs font-semibold text-text-primary transition-colors hover:border-accent hover:text-accent"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    <span>Ubah Jadwal</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onQuickService(focusedEval.component.id)}
@@ -403,6 +432,81 @@ export function AnatomyExplorer({
                   </button>
                 </div>
               </div>
+
+              {/* Inline Custom Interval Editor */}
+              {editingScheduleId === focusedEval.component.id && (
+                <div className="mt-4 flex flex-wrap items-end gap-2.5 border-t border-border-studio pt-4">
+                  <div className="w-28">
+                    <label className="mb-1 block text-[11px] font-medium text-text-muted">
+                      Interval (km)
+                    </label>
+                    <input
+                      type="number"
+                      min={100}
+                      step={100}
+                      value={scheduleKm}
+                      onChange={(e) => setScheduleKm(e.target.value)}
+                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div className="w-28">
+                    <label className="mb-1 block text-[11px] font-medium text-text-muted">
+                      Interval (bulan)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={scheduleMonths}
+                      onChange={(e) => setScheduleMonths(e.target.value)}
+                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const km = Math.max(
+                        100,
+                        Math.round(Number(scheduleKm) || focusedEval.component.intervalKm)
+                      );
+                      const mo = Math.max(
+                        1,
+                        Math.round(
+                          Number(scheduleMonths) || focusedEval.component.intervalMonths
+                        )
+                      );
+                      onUpdateComponentInterval(focusedEval.component.id, km, mo);
+                      setEditingScheduleId(null);
+                    }}
+                    className="h-8 rounded-lg bg-accent px-3 text-xs font-semibold text-white hover:bg-accent-hover"
+                  >
+                    Simpan Jadwal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const defKm =
+                        focusedEval.component.defaultIntervalKm ??
+                        focusedEval.component.intervalKm;
+                      const defMo =
+                        focusedEval.component.defaultIntervalMonths ??
+                        focusedEval.component.intervalMonths;
+                      onUpdateComponentInterval(
+                        focusedEval.component.id,
+                        defKm,
+                        defMo
+                      );
+                      setScheduleKm(String(defKm));
+                      setScheduleMonths(String(defMo));
+                      setEditingScheduleId(null);
+                    }}
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-studio px-2.5 text-xs font-semibold text-text-secondary hover:text-text-primary"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reset Standar</span>
+                  </button>
+                </div>
+              )}
 
               {/* Progress Bar */}
               <div className="mt-4 flex items-center gap-3">

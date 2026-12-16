@@ -1114,6 +1114,8 @@ export function createPresetComponents(
     category: item.category,
     intervalKm: item.intervalKm,
     intervalMonths: item.intervalMonths,
+    defaultIntervalKm: item.intervalKm,
+    defaultIntervalMonths: item.intervalMonths,
     lastServiceKm: currentOdometer,
     lastServiceDate: referenceDate,
     estimatedCost: item.estimatedCost,

@@ -57,6 +57,11 @@ interface GarageDashboardProps {
   onQuickService: (componentId: string) => void;
   onAddComponent: (comp: MaintenanceComponent) => void;
   onUpdateComponent: (comp: MaintenanceComponent) => void;
+  onUpdateComponentInterval: (
+    componentId: string,
+    intervalKm: number,
+    intervalMonths: number
+  ) => void;
   onDeleteComponent: (componentId: string) => void;
 }
 
@@ -161,8 +166,12 @@ export function GarageDashboard({
   onQuickService,
   onAddComponent,
   onUpdateComponent,
+  onUpdateComponentInterval,
   onDeleteComponent,
 }: GarageDashboardProps) {
+  const [editingDrawerId, setEditingDrawerId] = useState<string | null>(null);
+  const [drawerIntervalKm, setDrawerIntervalKm] = useState("");
+  const [drawerIntervalMonths, setDrawerIntervalMonths] = useState("");
   const [editingOdo, setEditingOdo] = useState(false);
   const [odoInput, setOdoInput] = useState(
     String(activeVehicle.currentOdometer)
@@ -941,6 +950,21 @@ export function GarageDashboard({
                         <button
                           type="button"
                           onClick={() => {
+                            if (editingDrawerId === c.id) {
+                              setEditingDrawerId(null);
+                            } else {
+                              setEditingDrawerId(c.id);
+                              setDrawerIntervalKm(String(c.intervalKm));
+                              setDrawerIntervalMonths(String(c.intervalMonths));
+                            }
+                          }}
+                          className="rounded-lg border border-border-studio bg-bg-card px-2 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent hover:text-accent"
+                        >
+                          Ubah Jadwal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             setAllPartsModalOpen(false);
                             onQuickService(c.id);
                           }}
@@ -950,6 +974,74 @@ export function GarageDashboard({
                         </button>
                       </div>
                     </div>
+
+                    {editingDrawerId === c.id && (
+                      <div className="flex flex-wrap items-end gap-2 border-t border-border-studio pt-2.5 text-xs">
+                        <div className="w-24">
+                          <label className="mb-0.5 block text-[10px] text-text-muted">
+                            Interval (km)
+                          </label>
+                          <input
+                            type="number"
+                            min={100}
+                            step={100}
+                            value={drawerIntervalKm}
+                            onChange={(e) => setDrawerIntervalKm(e.target.value)}
+                            className="num-mono w-full rounded border border-border-studio bg-bg-card px-2 py-1 text-xs text-text-primary outline-none focus:border-accent"
+                          />
+                        </div>
+                        <div className="w-20">
+                          <label className="mb-0.5 block text-[10px] text-text-muted">
+                            Bulan
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={120}
+                            value={drawerIntervalMonths}
+                            onChange={(e) =>
+                              setDrawerIntervalMonths(e.target.value)
+                            }
+                            className="num-mono w-full rounded border border-border-studio bg-bg-card px-2 py-1 text-xs text-text-primary outline-none focus:border-accent"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateComponentInterval(
+                              c.id,
+                              Math.max(
+                                100,
+                                Math.round(Number(drawerIntervalKm) || c.intervalKm)
+                              ),
+                              Math.max(
+                                1,
+                                Math.round(
+                                  Number(drawerIntervalMonths) || c.intervalMonths
+                                )
+                              )
+                            );
+                            setEditingDrawerId(null);
+                          }}
+                          className="rounded bg-accent px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent-hover"
+                        >
+                          Simpan Jadwal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const defKm = c.defaultIntervalKm ?? c.intervalKm;
+                            const defMo =
+                              c.defaultIntervalMonths ?? c.intervalMonths;
+                            onUpdateComponentInterval(c.id, defKm, defMo);
+                            setEditingDrawerId(null);
+                          }}
+                          className="rounded border border-border-studio px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+                        >
+                          Reset Standar
+                        </button>
+                      </div>
+                    )}
 
                     <div className="flex items-start justify-between gap-2 text-xs">
                       <div>
