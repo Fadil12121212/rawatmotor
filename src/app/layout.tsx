@@ -15,11 +15,27 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RawatMotor — Kenali Tiap Komponen. Tenang Tiap Perjalanan. | mrfdl",
+  metadataBase: new URL("https://rawatmotor.vercel.app"),
+  title: "RawatMotor — Buku Servis Digital & Inspektor Anatomi Motor Indonesia",
   description:
-    "RawatMotor memantau setiap komponen motormu — oli, filter, rem, CVT, ban — dan mengingatkan sebelum servis jatuh tempo. Web App & PWA Offline oleh mrfdl.",
+    "Pantau jadwal ganti oli, rem, CVT, ban, dan pajak STNK untuk 80+ model motor Indonesia. Dilengkapi inspektor anatomi visual, Mode Bengkel, dan sertifikat rawat .PNG offline.",
   applicationName: "RawatMotor",
   authors: [{ name: "mrfdl" }],
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: "https://rawatmotor.vercel.app",
+    siteName: "RawatMotor",
+    title: "RawatMotor — Buku Servis Digital & Inspektor Anatomi Motor Indonesia",
+    description:
+      "Pantau 42 suku cadang dengan pemicu ganda KM & bulan, rekomendasi oli JASO MB/MA2, pengingat kalender .ics, Mode Bengkel, dan ekspor .PNG offline.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "RawatMotor — Buku Servis Digital & Inspektor Anatomi Motor Indonesia",
+    description:
+      "Buku servis digital local-first & PWA offline untuk pengendara motor Indonesia. 80 model motor, 42 sparepart, dan sertifikat rawat .PNG.",
+  },
 };
 
 export const viewport: Viewport = {
