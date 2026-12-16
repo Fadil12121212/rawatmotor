@@ -5,8 +5,10 @@ import {
   calculateAdaptiveDailyKm,
   calculateFuelSegments,
   calculateHealthScore,
+  calculateHealthSummary,
   calculateVehicleTco,
   evaluateComponent,
+  resolveComponentHasHistory,
 } from "@/lib/calculations";
 import {
   haversineKm,
@@ -23,7 +25,10 @@ import {
 } from "@/lib/icsCalendar";
 import { getOilRecommendationForVehicle } from "@/lib/oilRecommendations";
 import { createSmartPresetComponents } from "@/lib/presets";
-import { shouldRemindBackup } from "@/lib/storage";
+import {
+  parseBackupPayloadText,
+  shouldRemindBackup,
+} from "@/lib/storage";
 import type { RawatMotorStore, Vehicle } from "@/types/rawatmotor";
 
 function makeVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
@@ -481,4 +486,164 @@ test("gpxParser parses GPX trackpoints, computes Haversine km, and simplifies >1
   assert.equal(simplified.length, 120);
   assert.deepEqual(simplified[0], many[0]);
   assert.deepEqual(simplified[119], many[249]);
+});
+
+test("unrecorded component evaluates as 'Belum dicatat' and 12.000 km bike without history has zero overdue items", () => {
+  const comps = createSmartPresetComponents(
+    "matic-liquid",
+    12000,
+    null,
+    "2026-12-16"
+  );
+  const evals = comps.map((c) =>
+    evaluateComponent(c, 12000, 35, "2026-12-16")
+  );
+  assert.ok(evals.length > 0);
+  assert.ok(evals.every((e) => e.status === "Belum dicatat"));
+  assert.equal(
+    evals.filter((e) => e.status === "Terlewat").length,
+    0
+  );
+});
+
+test("health summary returns 'Belum cukup data' (score=null) when < 3 recorded and scores only recorded items when >= 3", () => {
+  const comps = createSmartPresetComponents(
+    "matic-air",
+    12000,
+    null,
+    "2026-12-16",
+    undefined,
+    {
+      "Oli Mesin": { mode: "now" },
+      "Oli Gardan": { mode: "km", lastKm: 11500, lastDate: "" },
+    }
+  );
+  const evalsTwo = comps.map((c) =>
+    evaluateComponent(c, 12000, 35, "2026-12-16")
+  );
+  const summaryTwo = calculateHealthSummary(evalsTwo);
+  assert.equal(summaryTwo.isEnoughData, false);
+  assert.equal(summaryTwo.score, null);
+  assert.equal(summaryTwo.recordedCount, 2);
+
+  // Add a 3rd recorded component
+  const withThree = comps.map((c) =>
+    c.name === "Busi"
+      ? {
+          ...c,
+          hasServiceHistory: true,
+          lastServiceKm: 12000,
+          lastServiceDate: "2026-12-16",
+        }
+      : c
+  );
+  const evalsThree = withThree.map((c) =>
+    evaluateComponent(c, 12000, 35, "2026-12-16")
+  );
+  const summaryThree = calculateHealthSummary(evalsThree);
+  assert.equal(summaryThree.isEnoughData, true);
+  assert.equal(summaryThree.recordedCount, 3);
+  assert.ok(summaryThree.score !== null && summaryThree.score > 90);
+
+  // Check KM-only component marks date unset
+  const gardanEval = evalsThree.find(
+    (e) => e.component.name === "Oli Gardan"
+  )!;
+  assert.equal(gardanEval.isDateUnset, true);
+  assert.equal(gardanEval.lastReplacedFormatted, "Waktu belum diatur");
+});
+
+test("legacy migration threshold: 600 km bike stays recorded, 12.000 km auto-0km becomes unrecorded without mutating lastServiceKm", () => {
+  const legacyComp = {
+    id: "oli-1",
+    name: "Oli Mesin",
+    category: "Mesin & Pelumas" as const,
+    intervalKm: 2500,
+    intervalMonths: 2,
+    lastServiceKm: 0,
+    lastServiceDate: "2026-10-01",
+    estimatedCost: 65000,
+  };
+
+  // 600 km bike without serviceLogs stays recorded (threshold is > 3.000 km)
+  assert.equal(
+    resolveComponentHasHistory(legacyComp, {
+      currentOdometer: 600,
+      serviceLogs: [],
+    }),
+    true
+  );
+
+  // 12.000 km bike without serviceLogs and lastServiceKm=0 -> unrecorded
+  assert.equal(
+    resolveComponentHasHistory(legacyComp, {
+      currentOdometer: 12000,
+      serviceLogs: [],
+    }),
+    false
+  );
+
+  // 12.000 km bike WITH serviceLog at 0 km -> stays recorded
+  assert.equal(
+    resolveComponentHasHistory(legacyComp, {
+      currentOdometer: 12000,
+      serviceLogs: [
+        {
+          id: "log-0",
+          date: "2026-10-01",
+          odometer: 0,
+          workshop: "Bengkel Resmi",
+          items: [{ componentId: "oli-1", componentName: "Oli Mesin", cost: 65000 }],
+          totalCost: 65000,
+          notes: "",
+        },
+      ],
+    }),
+    true
+  );
+});
+
+test("parseBackupPayloadText imports legacy JSON safely and preserves lastServiceKm", () => {
+  const legacyJson = JSON.stringify({
+    version: 2,
+    activeVehicleId: "v-old",
+    hasSampleData: false,
+    lastBackupAt: null,
+    vehicles: [
+      makeVehicle({
+        id: "v-old",
+        currentOdometer: 12000,
+        serviceLogs: [],
+        components: [
+          {
+            id: "c1",
+            name: "Oli Mesin",
+            category: "Mesin & Pelumas",
+            intervalKm: 2500,
+            intervalMonths: 2,
+            lastServiceKm: 0,
+            lastServiceDate: "2026-10-01",
+            estimatedCost: 65000,
+          },
+          {
+            id: "c2",
+            name: "Busi Standar",
+            category: "Kelistrikan",
+            intervalKm: 8000,
+            intervalMonths: 8,
+            lastServiceKm: 8000,
+            lastServiceDate: "2026-11-01",
+            estimatedCost: 25000,
+          },
+        ],
+      }),
+    ],
+  });
+
+  const parsed = parseBackupPayloadText(legacyJson);
+  const v = parsed.store.vehicles[0];
+  assert.equal(v.components[0].lastServiceKm, 0);
+  assert.equal(v.components[0].hasServiceHistory, false);
+  assert.equal(v.components[1].lastServiceKm, 8000);
+  assert.equal(v.components[1].hasServiceHistory, true);
 });

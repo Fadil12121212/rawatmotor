@@ -26,7 +26,7 @@ import {
 import {
   calculateAdaptiveDailyKm,
   calculateFuelSegments,
-  calculateHealthScore,
+  calculateHealthSummary,
   evaluateComponent,
   getTodayISO,
 } from "@/lib/calculations";
@@ -161,14 +161,22 @@ export function RawatMotorApp() {
     if (!activeVehicle) return [];
     const today = getTodayISO();
     return activeVehicle.components.map((comp) =>
-      evaluateComponent(comp, activeVehicle.currentOdometer, dailyKm, today)
+      evaluateComponent(
+        comp,
+        activeVehicle.currentOdometer,
+        dailyKm,
+        today,
+        activeVehicle
+      )
     );
   }, [activeVehicle, dailyKm]);
 
-  const healthScore = useMemo(
-    () => calculateHealthScore(evaluations),
+  const healthSummary = useMemo(
+    () => calculateHealthSummary(evaluations),
     [evaluations]
   );
+
+  const healthScore = healthSummary.score ?? 100;
 
   const fuelMetrics = useMemo(() => {
     if (!activeVehicle) {
@@ -309,6 +317,7 @@ export function RawatMotorApp() {
               ...comp,
               lastServiceKm: log.odometer,
               lastServiceDate: log.date,
+              hasServiceHistory: true,
             }
           : comp
       ),
@@ -653,6 +662,7 @@ export function RawatMotorApp() {
                 activeVehicle={activeVehicle}
                 evaluations={evaluations}
                 healthScore={healthScore}
+                healthSummary={healthSummary}
                 dailyKm={dailyKm}
                 isAdaptiveFuelDailyKm={isFromFuelLogs}
                 photoDataUrl={activePhotoUrl}

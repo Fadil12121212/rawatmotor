@@ -9,6 +9,7 @@ import {
   formatNumber,
   formatRupiah,
   getTodayISO,
+  sortEvaluationsForDisplay,
 } from "@/lib/calculations";
 import {
   ComponentEvaluation,
@@ -110,7 +111,10 @@ export function WorkshopHandoffModal({
   const classLabel =
     VEHICLE_CLASSES.find((c) => c.id === vehicle.vehicleClass)?.label ??
     vehicle.vehicleClass;
-  const worstFirst = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
+  const worstFirst = sortEvaluationsForDisplay(evaluations);
+  const unrecordedCount = evaluations.filter(
+    (e) => e.status === "Belum dicatat"
+  ).length;
 
   const toggleCheck = (id: string) => {
     setCheckedIds((prev) =>
@@ -339,10 +343,17 @@ export function WorkshopHandoffModal({
 
           {/* Interactive Worst-first Checklist */}
           <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                Centang Komponen yang Diganti ({checkedIds.length} dipilih)
-              </h3>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                  Centang Komponen yang Diganti ({checkedIds.length} dipilih)
+                </h3>
+                {unrecordedCount > 0 && (
+                  <span className="num-mono rounded-full border border-border-studio bg-bg-secondary px-2.5 py-0.5 text-[11px] font-medium text-text-secondary">
+                    {unrecordedCount} komponen belum dicatat
+                  </span>
+                )}
+              </div>
               <span className="num-mono text-xs font-bold text-accent">
                 Perkiraan Total: {formatRupiah(selectedTotal)}
               </span>
@@ -369,7 +380,9 @@ export function WorkshopHandoffModal({
                       .filter(Boolean)
                       .join(" · ");
                 const needsAttention =
-                  ev.status !== "Aman" || checked;
+                  ev.status === "Terlewat" ||
+                  ev.status === "Segera Ganti" ||
+                  checked;
                 return (
                   <button
                     key={ev.component.id}
@@ -394,8 +407,11 @@ export function WorkshopHandoffModal({
                           {ev.component.name}
                         </div>
                         <div className="num-mono text-[11px] text-text-muted">
-                          Terakhir: {formatNumber(ev.component.lastServiceKm)} km (
-                          {formatDateID(ev.component.lastServiceDate)})
+                          {ev.status === "Belum dicatat"
+                            ? "Belum dicatat · Belum ada riwayat ganti"
+                            : ev.isDateUnset
+                              ? `Terakhir: ${formatNumber(ev.component.lastServiceKm)} km (Waktu belum diatur)`
+                              : `Terakhir: ${formatNumber(ev.component.lastServiceKm)} km (${formatDateID(ev.component.lastServiceDate)})`}
                         </div>
                         {needsAttention && (
                           <div className="mt-0.5 text-[10px] text-text-secondary">

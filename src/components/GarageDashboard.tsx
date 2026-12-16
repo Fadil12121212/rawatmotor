@@ -24,10 +24,13 @@ import {
   getPaintSwatch,
 } from "@/lib/presets";
 import {
+  calculateHealthSummary,
   createUniqueId,
   formatNumber,
   getCriticalBrakeAlerts,
   getTodayISO,
+  getUnrecordedBrakeAlerts,
+  sortEvaluationsForDisplay,
 } from "@/lib/calculations";
 import {
   downloadServiceReminderIcs,
@@ -37,6 +40,7 @@ import {
   ComponentCategory,
   ComponentEvaluation,
   ComponentStatus,
+  HealthSummary,
   MaintenanceComponent,
   PaintColorId,
   Vehicle,
@@ -49,6 +53,7 @@ interface GarageDashboardProps {
   activeVehicle: Vehicle;
   evaluations: ComponentEvaluation[];
   healthScore: number;
+  healthSummary?: HealthSummary;
   dailyKm?: number;
   isAdaptiveFuelDailyKm?: boolean;
   photoDataUrl: string | null;
@@ -92,6 +97,8 @@ function statusHex(status: ComponentStatus): string {
       return "#D97706";
     case "Terlewat":
       return "#E11D48";
+    case "Belum dicatat":
+      return "#71717A";
   }
 }
 
@@ -112,17 +119,23 @@ function shortPartName(name: string): string {
   return name.split(" ").slice(0, 3).join(" ");
 }
 
-function RadialHealthGauge({ score }: { score: number }) {
+function RadialHealthGauge({ summary }: { summary: HealthSummary }) {
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, score));
+  const hasScore = summary.isEnoughData && summary.score !== null;
+  const clamped = hasScore ? Math.max(0, Math.min(100, summary.score!)) : 0;
   const offset = circumference - (clamped / 100) * circumference;
 
-  const strokeColor =
-    clamped >= 75 ? "#059669" : clamped >= 45 ? "#D97706" : "#E11D48";
+  const strokeColor = !hasScore
+    ? "var(--bg-secondary)"
+    : clamped >= 75
+      ? "#059669"
+      : clamped >= 45
+        ? "#D97706"
+        : "#E11D48";
 
   return (
-    <div className="flex flex-col items-center justify-center">
+    <div className="flex flex-col items-center justify-center text-center">
       <div className="relative flex h-[108px] w-[108px] items-center justify-center">
         <svg viewBox="0 0 108 108" className="h-full w-full -rotate-90">
           <circle
@@ -133,24 +146,35 @@ function RadialHealthGauge({ score }: { score: number }) {
             stroke="var(--bg-secondary)"
             strokeWidth="9"
           />
-          <circle
-            cx="54"
-            cy="54"
-            r={radius}
-            fill="none"
-            stroke={strokeColor}
-            strokeWidth="9"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={offset}
-          />
+          {hasScore && (
+            <circle
+              cx="54"
+              cy="54"
+              r={radius}
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={offset}
+            />
+          )}
         </svg>
-        <span className="num-mono absolute text-2xl font-extrabold tracking-tight text-text-primary">
-          {clamped}%
-        </span>
+        {hasScore ? (
+          <span className="num-mono absolute text-2xl font-extrabold tracking-tight text-text-primary">
+            {clamped}%
+          </span>
+        ) : (
+          <span className="absolute px-3 text-[11px] font-bold leading-tight text-text-secondary">
+            Belum cukup data
+          </span>
+        )}
       </div>
       <span className="mt-1.5 text-xs font-semibold text-text-secondary">
         Kesehatan Motor
+      </span>
+      <span className="num-mono mt-0.5 text-[11px] text-text-muted">
+        {summary.recordedCount} dari {summary.totalCount} komponen tercatat
       </span>
     </div>
   );
@@ -160,6 +184,7 @@ export function GarageDashboard({
   activeVehicle,
   evaluations,
   healthScore,
+  healthSummary,
   dailyKm,
   isAdaptiveFuelDailyKm,
   photoDataUrl,
@@ -205,6 +230,12 @@ export function GarageDashboard({
 
   const paint = getPaintSwatch(activeVehicle.paintColor);
   const criticalBrakes = getCriticalBrakeAlerts(evaluations);
+  const unrecordedBrakes = getUnrecordedBrakeAlerts(evaluations);
+  const resolvedHealthSummary = useMemo(
+    () => healthSummary ?? calculateHealthSummary(evaluations),
+    [healthSummary, evaluations]
+  );
+  void healthScore;
 
   const stnkStatus = useMemo(() => {
     const annual = activeVehicle.stnkAnnualExpiry;
@@ -273,7 +304,7 @@ export function GarageDashboard({
   ]);
 
   const sortedEval = useMemo(() => {
-    const base = [...evaluations].sort((a, b) => b.maxRatio - a.maxRatio);
+    const base = sortEvaluationsForDisplay(evaluations);
     if (highlightedCategory) {
       return base.filter((e) => e.component.category === highlightedCategory);
     }
@@ -285,7 +316,9 @@ export function GarageDashboard({
   const drawerEval = useMemo(() => {
     if (drawerFilter === "Semua") return sortedEval;
     if (drawerFilter === "Perlu Servis") {
-      return sortedEval.filter((e) => e.status !== "Aman");
+      return sortedEval.filter(
+        (e) => e.status === "Terlewat" || e.status === "Segera Ganti"
+      );
     }
     if (drawerFilter === "Pelumas") {
       return sortedEval.filter((e) =>
@@ -511,7 +544,7 @@ export function GarageDashboard({
           <div className="flex flex-col justify-between divide-y divide-border-studio md:col-span-5">
             {/* Top: Compact Radial Health Gauge */}
             <div className="flex flex-col items-center justify-center px-5 py-5">
-              <RadialHealthGauge score={healthScore} />
+              <RadialHealthGauge summary={resolvedHealthSummary} />
             </div>
 
             {/* Bottom: Digital Odometer + Quick Pills + Paint Match */}
@@ -706,6 +739,28 @@ export function GarageDashboard({
         </div>
       )}
 
+      {/* 2a. Neutral Unrecorded Brake Alert Strip */}
+      {unrecordedBrakes.length > 0 && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-border-studio bg-bg-secondary px-5 py-2.5 text-text-primary"
+        >
+          <div className="flex items-center gap-2.5 text-xs font-semibold">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-text-secondary" />
+            <span>
+              Kampas rem belum dicatat, periksa kondisinya secara fisik.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onQuickService(unrecordedBrakes[0].component.id)}
+            className="shrink-0 rounded-full border border-border-studio bg-bg-card px-3.5 py-1 text-xs font-bold text-text-primary hover:border-accent"
+          >
+            Catat Ganti
+          </button>
+        </div>
+      )}
+
       {/* 2b. Nearest Service Reminder Strip (when Segera Ganti / Terlewat exists) */}
       {(() => {
         const nearestDue = sortedEval.find(
@@ -786,14 +841,19 @@ export function GarageDashboard({
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {visibleEval.map((ev) => {
           const c = ev.component;
-          const kmHeadline =
-            ev.kmRemaining <= 0
+          const isUnrecorded = ev.status === "Belum dicatat";
+          const kmHeadline = isUnrecorded
+            ? "Belum dicatat"
+            : ev.kmRemaining <= 0
               ? `Terlewat ${formatNumber(Math.abs(ev.kmRemaining))} km`
               : `${formatNumber(ev.kmRemaining)} km lagi`;
-          const daySubline =
-            ev.daysRemaining <= 0
-              ? `terlewat ${formatNumber(Math.abs(ev.daysRemaining))} hari`
-              : `atau ${formatNumber(ev.daysRemaining)} hari lagi`;
+          const daySubline = isUnrecorded
+            ? "Belum ada riwayat ganti"
+            : ev.isDateUnset
+              ? "Waktu belum diatur"
+              : ev.daysRemaining <= 0
+                ? `terlewat ${formatNumber(Math.abs(ev.daysRemaining))} hari`
+                : `atau ${formatNumber(ev.daysRemaining)} hari lagi`;
 
           return (
             <div
@@ -857,16 +917,39 @@ export function GarageDashboard({
                   className={`h-full rounded-full ${getStatusBarColor(
                     ev.status
                   )}`}
-                  style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
+                  style={{
+                    width: isUnrecorded
+                      ? "100%"
+                      : `${Math.max(5, ev.remainingPct)}%`,
+                  }}
                 />
               </div>
 
               {/* Baris 4: Catatan Waktu 2 Baris (Anti-Potong) */}
               <div className="num-mono space-y-0.5 border-t border-border-studio pt-2.5 text-[11px] leading-snug text-[#71717A]">
-                <div>
-                  Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted})
-                </div>
-                <div>Target ganti {ev.dueDateFormatted}</div>
+                {isUnrecorded ? (
+                  <>
+                    <div>
+                      Interval: {formatNumber(c.intervalKm)} km /{" "}
+                      {c.intervalMonths} bln
+                    </div>
+                    <div>Catat ganti untuk mulai pantau</div>
+                  </>
+                ) : ev.isDateUnset ? (
+                  <>
+                    <div>
+                      Diganti {formatNumber(c.lastServiceKm)} km · Waktu belum diatur
+                    </div>
+                    <div>Perkiraan ganti {ev.dueDateFormatted}</div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted})
+                    </div>
+                    <div>Target ganti {ev.dueDateFormatted}</div>
+                  </>
+                )}
               </div>
             </div>
           );
@@ -1081,14 +1164,20 @@ export function GarageDashboard({
                     <div className="flex items-start justify-between gap-2 text-xs">
                       <div>
                         <span className="num-mono font-bold text-text-primary">
-                          {ev.kmRemaining <= 0
-                            ? `Terlewat ${formatNumber(Math.abs(ev.kmRemaining))} km`
-                            : `${formatNumber(ev.kmRemaining)} km lagi`}
+                          {ev.status === "Belum dicatat"
+                            ? "Belum dicatat"
+                            : ev.kmRemaining <= 0
+                              ? `Terlewat ${formatNumber(Math.abs(ev.kmRemaining))} km`
+                              : `${formatNumber(ev.kmRemaining)} km lagi`}
                         </span>
                         <span className="num-mono ml-1.5 text-[11px] text-text-secondary">
-                          {ev.daysRemaining <= 0
-                            ? `(terlewat ${formatNumber(Math.abs(ev.daysRemaining))} hari)`
-                            : `(atau ${formatNumber(ev.daysRemaining)} hari lagi)`}
+                          {ev.status === "Belum dicatat"
+                            ? "(belum ada riwayat)"
+                            : ev.isDateUnset
+                              ? "(Waktu belum diatur)"
+                              : ev.daysRemaining <= 0
+                                ? `(terlewat ${formatNumber(Math.abs(ev.daysRemaining))} hari)`
+                                : `(atau ${formatNumber(ev.daysRemaining)} hari lagi)`}
                         </span>
                       </div>
                       <StatusBadge status={ev.status} />
@@ -1099,15 +1188,39 @@ export function GarageDashboard({
                         className={`h-full rounded-full ${getStatusBarColor(
                           ev.status
                         )}`}
-                        style={{ width: `${Math.max(5, ev.remainingPct)}%` }}
+                        style={{
+                          width:
+                            ev.status === "Belum dicatat"
+                              ? "100%"
+                              : `${Math.max(5, ev.remainingPct)}%`,
+                        }}
                       />
                     </div>
 
                     <div className="num-mono space-y-0.5 border-t border-border-studio pt-2 text-[11px] leading-snug text-[#71717A]">
-                      <div>
-                        Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted})
-                      </div>
-                      <div>Target ganti {ev.dueDateFormatted}</div>
+                      {ev.status === "Belum dicatat" ? (
+                        <>
+                          <div>
+                            Interval: {formatNumber(c.intervalKm)} km /{" "}
+                            {c.intervalMonths} bln
+                          </div>
+                          <div>Catat ganti untuk mulai pantau</div>
+                        </>
+                      ) : ev.isDateUnset ? (
+                        <>
+                          <div>
+                            Diganti {formatNumber(c.lastServiceKm)} km · Waktu belum diatur
+                          </div>
+                          <div>Perkiraan ganti {ev.dueDateFormatted}</div>
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted})
+                          </div>
+                          <div>Target ganti {ev.dueDateFormatted}</div>
+                        </>
+                      )}
                     </div>
                   </div>
                 );

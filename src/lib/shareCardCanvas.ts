@@ -1,9 +1,10 @@
 import {
-  calculateHealthScore,
+  calculateHealthSummary,
   formatDateID,
   formatNumber,
   formatRupiah,
   getTodayISO,
+  sortEvaluationsForDisplay,
 } from "@/lib/calculations";
 import { getPaintSwatch } from "@/lib/presets";
 import { ComponentEvaluation, TripLog, Vehicle } from "@/types/rawatmotor";
@@ -457,17 +458,27 @@ export function renderShareCardCanvas(
       photoBoxY + 172
     );
 
-    const healthScore = calculateHealthScore(evaluations);
-    const verdictColor =
-      healthScore >= 75 ? "#059669" : healthScore >= 45 ? "#D97706" : "#E11D48";
-    const verdictLabel =
-      healthScore >= 75
+    const healthSummary = calculateHealthSummary(evaluations);
+    const hasScore = healthSummary.isEnoughData && healthSummary.score !== null;
+    const healthScore = healthSummary.score ?? 0;
+    const verdictColor = !hasScore
+      ? "#71717A"
+      : healthScore >= 75
+        ? "#059669"
+        : healthScore >= 45
+          ? "#D97706"
+          : "#E11D48";
+    const verdictLabel = !hasScore
+      ? `${healthSummary.recordedCount}/${healthSummary.totalCount} TERCATAT`
+      : healthScore >= 75
         ? "SIAP JALAN"
         : healthScore >= 45
-        ? "PERIKSA SEGERA"
-        : "PERLU SERVIS";
+          ? "PERIKSA SEGERA"
+          : "PERLU SERVIS";
 
-    const badgeText = `SKOR ${healthScore}% · ${verdictLabel}`;
+    const badgeText = !hasScore
+      ? `BELUM CUKUP DATA · ${verdictLabel}`
+      : `SKOR ${healthScore}% · ${verdictLabel}`;
     ctx.font = "700 19px 'JetBrains Mono', monospace";
     const badgeW = Math.max(290, Math.ceil(ctx.measureText(badgeText).width) + 36);
     ctx.fillStyle = verdictColor;
@@ -523,9 +534,7 @@ export function renderShareCardCanvas(
     ctx.fillText("KONDISI KOMPONEN UTAMA", cx + 48, cursorY + 8);
     cursorY += 28;
 
-    const topComps = [...evaluations]
-      .sort((a, b) => b.maxRatio - a.maxRatio)
-      .slice(0, 4);
+    const topComps = sortEvaluationsForDisplay(evaluations).slice(0, 4);
     topComps.forEach((ev, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
@@ -543,8 +552,10 @@ export function renderShareCardCanvas(
         ev.status === "Aman"
           ? "#059669"
           : ev.status === "Segera Ganti"
-          ? "#D97706"
-          : "#E11D48";
+            ? "#D97706"
+            : ev.status === "Belum dicatat"
+              ? "#71717A"
+              : "#E11D48";
       ctx.fillStyle = dotColor;
       ctx.beginPath();
       ctx.arc(bx + 22, by + 30, 7, 0, Math.PI * 2);
@@ -556,9 +567,16 @@ export function renderShareCardCanvas(
       ctx.fillText(ev.component.name.slice(0, 22), bx + 42, by + 37);
 
       ctx.fillStyle = dotColor;
-      ctx.font = "700 20px 'JetBrains Mono', monospace";
+      ctx.font =
+        ev.status === "Belum dicatat"
+          ? "600 15px 'Plus Jakarta Sans', sans-serif"
+          : "700 20px 'JetBrains Mono', monospace";
       ctx.textAlign = "right";
-      ctx.fillText(`${ev.remainingPct}%`, bx + 404, by + 37);
+      ctx.fillText(
+        ev.status === "Belum dicatat" ? "Belum dicatat" : `${ev.remainingPct}%`,
+        bx + 404,
+        by + 37
+      );
     });
 
     cursorY += 174;

@@ -1118,17 +1118,25 @@ export function createPresetComponents(
     defaultIntervalMonths: item.intervalMonths,
     lastServiceKm: currentOdometer,
     lastServiceDate: referenceDate,
+    hasServiceHistory: true,
     estimatedCost: item.estimatedCost,
     isCustom: false,
   }));
 }
 
+export interface QuickSetupOverride {
+  mode: "now" | "km" | "unknown";
+  lastKm?: number;
+  lastDate?: string;
+}
+
 export function createSmartPresetComponents(
   vehicleClass: VehicleClass,
   currentOdometer: number,
-  lastOilKm: number,
+  lastOilKm: number | null,
   referenceDate: string,
-  options?: PresetOptions
+  options?: PresetOptions,
+  quickOverrides?: Record<string, QuickSetupOverride>
 ): MaintenanceComponent[] {
   const base = createPresetComponents(
     vehicleClass,
@@ -1136,33 +1144,71 @@ export function createSmartPresetComponents(
     referenceDate,
     options
   );
-  const safeLastOil = Math.min(currentOdometer, Math.max(0, lastOilKm));
+  const safeLastOil =
+    lastOilKm !== null
+      ? Math.min(currentOdometer, Math.max(0, lastOilKm))
+      : null;
 
   return base.map((comp) => {
+    const override = quickOverrides?.[comp.name];
+    if (override) {
+      if (override.mode === "now") {
+        return {
+          ...comp,
+          hasServiceHistory: true,
+          lastServiceKm: currentOdometer,
+          lastServiceDate: referenceDate,
+        };
+      }
+      if (override.mode === "km") {
+        const clampedKm = Math.min(
+          currentOdometer,
+          Math.max(0, Math.round(override.lastKm ?? currentOdometer))
+        );
+        return {
+          ...comp,
+          hasServiceHistory: true,
+          lastServiceKm: clampedKm,
+          lastServiceDate: override.lastDate?.trim() || "",
+        };
+      }
+      return {
+        ...comp,
+        hasServiceHistory: false,
+        lastServiceKm: 0,
+        lastServiceDate: "",
+      };
+    }
+
     if (
-      comp.name === "Oli Mesin" ||
-      comp.name === "Oli Samping 2T" ||
-      comp.name === "Oli Reducer / Gardan EV"
+      !quickOverrides &&
+      safeLastOil !== null &&
+      (comp.name === "Oli Mesin" ||
+        comp.name === "Oli Samping 2T" ||
+        comp.name === "Oli Reducer / Gardan EV")
     ) {
       return {
         ...comp,
+        hasServiceHistory: true,
         lastServiceKm: safeLastOil,
+        lastServiceDate: referenceDate,
       };
     }
 
     if (currentOdometer <= 500) {
-      return { ...comp, lastServiceKm: 0 };
+      return {
+        ...comp,
+        hasServiceHistory: true,
+        lastServiceKm: 0,
+        lastServiceDate: referenceDate,
+      };
     }
-
-    const completedCycles = Math.floor(currentOdometer / comp.intervalKm);
-    const estimatedLastKm =
-      completedCycles > 0
-        ? completedCycles * comp.intervalKm
-        : Math.max(0, currentOdometer - Math.round(comp.intervalKm * 0.35));
 
     return {
       ...comp,
-      lastServiceKm: Math.min(currentOdometer, estimatedLastKm),
+      hasServiceHistory: false,
+      lastServiceKm: 0,
+      lastServiceDate: "",
     };
   });
 }

@@ -1,6 +1,11 @@
 import type { RawatMotorBackupPayload, RawatMotorStore, Vehicle } from "@/types/rawatmotor";
 import { createPresetComponents } from "@/lib/presets";
-import { addDaysISO, diffDays, getTodayISO } from "@/lib/calculations";
+import {
+  addDaysISO,
+  applyLegacyHistoryDerivation,
+  diffDays,
+  getTodayISO,
+} from "@/lib/calculations";
 import {
   exportAllPhotosAsDataUrls,
   importPhotosFromDataUrls,
@@ -235,7 +240,10 @@ export function loadStore(): RawatMotorStore {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
-    return parsed;
+    return {
+      ...parsed,
+      vehicles: parsed.vehicles.map(applyLegacyHistoryDerivation),
+    };
   } catch {
     return createInitialStore();
   }
@@ -340,11 +348,11 @@ export function shouldRemindBackup(
   return daysSince > 30 && hasNewerLog;
 }
 
-export async function importFullBackupJson(file: File): Promise<{
-  vehicleCount: number;
-  photoCount: number;
-}> {
-  const text = await file.text();
+export function parseBackupPayloadText(text: string): {
+  store: RawatMotorStore;
+  photos?: Record<string, string>;
+  theme?: string;
+} {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -374,7 +382,7 @@ export async function importFullBackupJson(file: File): Promise<{
       version: 2,
       activeVehicleId:
         dataObj.activeVehicleId ?? dataObj.vehicles[0]?.id ?? null,
-      vehicles: dataObj.vehicles,
+      vehicles: dataObj.vehicles.map(applyLegacyHistoryDerivation),
       hasSampleData: Boolean(dataObj.hasSampleData),
       lastBackupAt: dataObj.lastBackupAt ?? getTodayISO(),
     };
@@ -388,7 +396,7 @@ export async function importFullBackupJson(file: File): Promise<{
       version: 2,
       activeVehicleId:
         legacy.activeVehicleId ?? legacy.vehicles[0]?.id ?? null,
-      vehicles: legacy.vehicles,
+      vehicles: legacy.vehicles.map(applyLegacyHistoryDerivation),
       hasSampleData: Boolean(legacy.hasSampleData),
       lastBackupAt: legacy.lastBackupAt ?? getTodayISO(),
     };
@@ -401,6 +409,24 @@ export async function importFullBackupJson(file: File): Promise<{
   ) {
     throw new Error("Berkas cadangan tidak berisi data motor RawatMotor.");
   }
+
+  return {
+    store: restoredStore,
+    photos: photosMap,
+    theme: restoredTheme,
+  };
+}
+
+export async function importFullBackupJson(file: File): Promise<{
+  vehicleCount: number;
+  photoCount: number;
+}> {
+  const text = await file.text();
+  const {
+    store: restoredStore,
+    photos: photosMap,
+    theme: restoredTheme,
+  } = parseBackupPayloadText(text);
 
   saveStore(restoredStore);
 

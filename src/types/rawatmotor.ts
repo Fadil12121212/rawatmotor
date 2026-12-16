@@ -26,7 +26,7 @@ export type ComponentCategory =
   | "Pendingin & Mesin"
   | "Kelistrikan";
 
-export type ComponentStatus = "Aman" | "Segera Ganti" | "Terlewat";
+export type ComponentStatus = "Aman" | "Segera Ganti" | "Terlewat" | "Belum dicatat";
 
 export interface MaintenanceComponent {
   id: string;
@@ -37,7 +37,8 @@ export interface MaintenanceComponent {
   defaultIntervalKm?: number;
   defaultIntervalMonths?: number;
   lastServiceKm: number;
-  lastServiceDate: string; // YYYY-MM-DD
+  lastServiceDate: string; // YYYY-MM-DD, or "" when date is unset
+  hasServiceHistory?: boolean;
   estimatedCost: number;
   notes?: string;
   isCustom?: boolean;
@@ -190,6 +191,15 @@ export interface ComponentEvaluation {
   dueDateFormatted: string;
   dueReason: string;
   estimatedDaysUntilDue: number;
+  isRecorded: boolean;
+  isDateUnset: boolean;
+}
+
+export interface HealthSummary {
+  score: number | null;
+  recordedCount: number;
+  totalCount: number;
+  isEnoughData: boolean;
 }
 
 export interface FuelSegment {

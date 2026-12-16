@@ -17,6 +17,14 @@ export function StatusBadge({ status }: { status: ComponentStatus }) {
       </span>
     );
   }
+  if (status === "Belum dicatat") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-md border border-border-studio bg-bg-secondary px-2 py-0.5 text-xs font-medium text-text-muted">
+        <span className="h-1.5 w-1.5 rounded-full bg-text-muted" />
+        Belum dicatat
+      </span>
+    );
+  }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E11D48]/30 bg-[#E11D48]/10 px-2 py-0.5 text-xs font-medium text-[#E11D48] dark:text-[#FB7185]">
       <span className="h-1.5 w-1.5 rounded-full bg-[#E11D48] dark:bg-[#FB7185]" />
@@ -33,6 +41,8 @@ export function getStatusBarColor(status: ComponentStatus): string {
       return "bg-[#D97706]";
     case "Terlewat":
       return "bg-[#E11D48]";
+    case "Belum dicatat":
+      return "bg-[#71717A]/35";
   }
 }
 
@@ -44,5 +54,7 @@ export function getStatusTextColor(status: ComponentStatus): string {
       return "text-[#D97706] dark:text-[#FBBF24]";
     case "Terlewat":
       return "text-[#E11D48] dark:text-[#FB7185]";
+    case "Belum dicatat":
+      return "text-text-muted";
   }
 }

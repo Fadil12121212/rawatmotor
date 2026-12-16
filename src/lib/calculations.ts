@@ -4,7 +4,9 @@ import type {
   ComponentStatus,
   FuelLog,
   FuelSegment,
+  HealthSummary,
   MaintenanceComponent,
+  ServiceLog,
   Vehicle,
 } from "@/types/rawatmotor";
 
@@ -136,23 +138,97 @@ export function calculateAdaptiveDailyKm(
   };
 }
 
+export function resolveComponentHasHistory(
+  component: MaintenanceComponent,
+  vehicle?: Pick<Vehicle, "currentOdometer" | "serviceLogs">
+): boolean {
+  if (component.hasServiceHistory === false) return false;
+  if (component.hasServiceHistory === true) return true;
+
+  if (!vehicle) return true;
+
+  // Legacy migration (read-only derivation):
+  // Bike > 3.000 km with lastServiceKm === 0 and no matching service log is unrecorded.
+  // Bikes <= 3.000 km (including <= 500 km from factory) remain recorded.
+  if (component.lastServiceKm === 0 && vehicle.currentOdometer > 3000) {
+    const hasLog = (vehicle.serviceLogs ?? []).some((log: ServiceLog) =>
+      log.items.some(
+        (item) =>
+          item.componentId === component.id ||
+          item.componentName === component.name
+      )
+    );
+    return hasLog;
+  }
+
+  return true;
+}
+
+export function applyLegacyHistoryDerivation(vehicle: Vehicle): Vehicle {
+  return {
+    ...vehicle,
+    components: (vehicle.components ?? []).map((comp) => {
+      if (comp.hasServiceHistory !== undefined) return comp;
+      return {
+        ...comp,
+        hasServiceHistory: resolveComponentHasHistory(comp, vehicle),
+      };
+    }),
+  };
+}
+
 export function evaluateComponent(
   component: MaintenanceComponent,
   currentOdometer: number,
   dailyKm: number,
-  todayISO: string = getTodayISO()
+  todayISO: string = getTodayISO(),
+  vehicleContext?: Pick<Vehicle, "currentOdometer" | "serviceLogs">
 ): ComponentEvaluation {
+  const isRecorded = resolveComponentHasHistory(component, vehicleContext);
+  const totalIntervalDays = Math.max(1, component.intervalMonths * 30.4);
+  const isDateUnset =
+    !component.lastServiceDate || component.lastServiceDate.trim() === "";
+
+  if (!isRecorded) {
+    return {
+      component,
+      kmUsed: 0,
+      kmSinceReplaced: 0,
+      kmRemaining: component.intervalKm,
+      daysElapsed: 0,
+      daysSinceReplaced: 0,
+      daysSinceReplacedLabel: "Belum dicatat",
+      lastReplacedFormatted: "Belum dicatat",
+      daysRemaining: Math.round(totalIntervalDays),
+      kmRatio: 0,
+      timeRatio: 0,
+      maxRatio: 0,
+      remainingPct: 100,
+      status: "Belum dicatat",
+      triggerBy: "km",
+      triggerLabel: "Belum ada riwayat ganti",
+      nextServiceDate: todayISO,
+      dueDateFormatted: "Belum dijadwalkan",
+      dueReason: "Belum ada riwayat ganti",
+      estimatedDaysUntilDue: 9999,
+      isRecorded: false,
+      isDateUnset,
+    };
+  }
+
   const kmUsed = Math.max(0, currentOdometer - component.lastServiceKm);
   const kmRemaining = component.intervalKm - kmUsed;
   const kmRatio = component.intervalKm > 0 ? kmUsed / component.intervalKm : 0;
 
-  const daysElapsed = diffDays(component.lastServiceDate, todayISO);
-  const totalIntervalDays = Math.max(1, component.intervalMonths * 30.4);
+  const daysElapsed = isDateUnset
+    ? 0
+    : diffDays(component.lastServiceDate, todayISO);
   const daysRemaining = Math.round(totalIntervalDays - daysElapsed);
-  const timeRatio = daysElapsed / totalIntervalDays;
+  const timeRatio = isDateUnset ? 0 : daysElapsed / totalIntervalDays;
 
   const maxRatio = Math.max(kmRatio, timeRatio);
-  const triggerBy: "km" | "time" = kmRatio >= timeRatio ? "km" : "time";
+  const triggerBy: "km" | "time" =
+    isDateUnset || kmRatio >= timeRatio ? "km" : "time";
 
   let remainingPct: number;
   if (maxRatio >= 1) {
@@ -187,18 +263,24 @@ export function evaluateComponent(
   const daysUntilKmDue =
     kmRemaining <= 0 ? 0 : Math.ceil(kmRemaining / effectiveDailyKm);
   const daysUntilTimeDue = Math.max(0, daysRemaining);
-  const estimatedDaysUntilDue = Math.min(daysUntilKmDue, daysUntilTimeDue);
+  const estimatedDaysUntilDue = isDateUnset
+    ? daysUntilKmDue
+    : Math.min(daysUntilKmDue, daysUntilTimeDue);
   const nextServiceDate = addDaysISO(todayISO, estimatedDaysUntilDue);
 
   const daysSinceReplaced = daysElapsed;
-  const daysSinceReplacedLabel =
-    daysSinceReplaced <= 0
+  const daysSinceReplacedLabel = isDateUnset
+    ? "Waktu belum diatur"
+    : daysSinceReplaced <= 0
       ? "Hari ini"
       : `${formatNumber(daysSinceReplaced)} hari lalu`;
-  const lastReplacedFormatted = formatDateID(component.lastServiceDate);
+  const lastReplacedFormatted = isDateUnset
+    ? "Waktu belum diatur"
+    : formatDateID(component.lastServiceDate);
   const dueDateFormatted = formatDateID(nextServiceDate);
-  const dueReason =
-    triggerBy === "km"
+  const dueReason = isDateUnset
+    ? "Berdasarkan KM (waktu belum diatur)"
+    : triggerBy === "km"
       ? "Batas KM lebih dekat"
       : "Batas waktu bulan lebih dekat";
 
@@ -223,6 +305,8 @@ export function evaluateComponent(
     dueDateFormatted,
     dueReason,
     estimatedDaysUntilDue,
+    isRecorded: true,
+    isDateUnset,
   };
 }
 
@@ -234,14 +318,51 @@ const CATEGORY_WEIGHT: Record<ComponentCategory, number> = {
   Kelistrikan: 1.0,
 };
 
-export function calculateHealthScore(
+export function calculateHealthSummary(
   evaluations: ComponentEvaluation[]
-): number {
-  if (evaluations.length === 0) return 100;
+): HealthSummary {
+  const totalCount = evaluations.length;
+  const recorded = evaluations.filter((ev) => ev.status !== "Belum dicatat");
+  const recordedCount = recorded.length;
+
+  if (recordedCount < 3) {
+    return {
+      score: null,
+      recordedCount,
+      totalCount,
+      isEnoughData: false,
+    };
+  }
+
   let weightedSum = 0;
   let totalWeight = 0;
 
-  for (const ev of evaluations) {
+  for (const ev of recorded) {
+    const w = CATEGORY_WEIGHT[ev.component.category] ?? 1.0;
+    const score = ev.status === "Terlewat" ? 0 : ev.remainingPct;
+    weightedSum += score * w;
+    totalWeight += w;
+  }
+
+  const score = totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 100;
+
+  return {
+    score,
+    recordedCount,
+    totalCount,
+    isEnoughData: true,
+  };
+}
+
+export function calculateHealthScore(
+  evaluations: ComponentEvaluation[]
+): number {
+  const recorded = evaluations.filter((ev) => ev.status !== "Belum dicatat");
+  if (recorded.length === 0) return 100;
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  for (const ev of recorded) {
     const w = CATEGORY_WEIGHT[ev.component.category] ?? 1.0;
     const score = ev.status === "Terlewat" ? 0 : ev.remainingPct;
     weightedSum += score * w;
@@ -249,6 +370,23 @@ export function calculateHealthScore(
   }
 
   return totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 100;
+}
+
+const STATUS_SORT_ORDER: Record<ComponentStatus, number> = {
+  Terlewat: 0,
+  "Segera Ganti": 1,
+  Aman: 2,
+  "Belum dicatat": 3,
+};
+
+export function sortEvaluationsForDisplay(
+  evaluations: ComponentEvaluation[]
+): ComponentEvaluation[] {
+  return [...evaluations].sort((a, b) => {
+    const orderDiff = STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status];
+    if (orderDiff !== 0) return orderDiff;
+    return a.remainingPct - b.remainingPct;
+  });
 }
 
 export function isBrakeComponent(component: MaintenanceComponent): boolean {
@@ -265,9 +403,21 @@ export function getCriticalBrakeAlerts(
 ): ComponentEvaluation[] {
   return evaluations.filter(
     (ev) =>
+      ev.status !== "Belum dicatat" &&
       (ev.component.name.toLowerCase().includes("rem") ||
         ev.component.name.toLowerCase().includes("brake")) &&
       ev.remainingPct <= 20
+  );
+}
+
+export function getUnrecordedBrakeAlerts(
+  evaluations: ComponentEvaluation[]
+): ComponentEvaluation[] {
+  return evaluations.filter(
+    (ev) =>
+      ev.status === "Belum dicatat" &&
+      (ev.component.name.toLowerCase().includes("rem") ||
+        ev.component.name.toLowerCase().includes("brake"))
   );
 }
 
@@ -276,7 +426,9 @@ export function calculateUpcomingCost60Days(
 ): number {
   return evaluations
     .filter(
-      (ev) => ev.status === "Terlewat" || ev.estimatedDaysUntilDue <= 60
+      (ev) =>
+        ev.status !== "Belum dicatat" &&
+        (ev.status === "Terlewat" || ev.estimatedDaysUntilDue <= 60)
     )
     .reduce((sum, ev) => sum + ev.component.estimatedCost, 0);
 }

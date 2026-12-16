@@ -9,7 +9,9 @@ import {
 } from "@/lib/bikeModels";
 import {
   PresetOptions,
+  QuickSetupOverride,
   VEHICLE_CLASSES,
+  createPresetComponents,
   createSmartPresetComponents,
 } from "@/lib/presets";
 import { createUniqueId, formatNumber, getTodayISO } from "@/lib/calculations";
@@ -91,8 +93,9 @@ export function VehicleModal({
   const [dailyKmFallback, setDailyKmFallback] = useState(
     String(initialVehicle?.dailyKmFallback ?? 35)
   );
-  const [lastOilKm, setLastOilKm] = useState<number>(10500);
-  const [justChangedOil, setJustChangedOil] = useState(false);
+  const [quickOverrides, setQuickOverrides] = useState<
+    Record<string, QuickSetupOverride>
+  >({});
   const [stnkAnnualExpiry, setStnkAnnualExpiry] = useState(
     initialVehicle?.stnkAnnualExpiry ?? ""
   );
@@ -104,6 +107,16 @@ export function VehicleModal({
     initialVehicle?.annualTaxEstimate ?? 0
   );
   const [error, setError] = useState("");
+
+  const quickSetupComponents = useMemo(() => {
+    const today = getTodayISO();
+    return createPresetComponents(
+      vehicleClass,
+      odometer,
+      today,
+      selectedPresetOptions
+    ).slice(0, 6);
+  }, [vehicleClass, odometer, selectedPresetOptions]);
 
   const filteredModels = useMemo(() => {
     const q = modelSearch.trim().toLowerCase();
@@ -193,12 +206,24 @@ export function VehicleModal({
     onClose();
   };
 
-  const handleQuickSetupSubmit = () => {
+  const handleQuickSetupSubmit = (skipQuickOverrides = false) => {
     const parsedOdo = Math.max(0, Math.round(odometer || 0));
-    const parsedOil = justChangedOil
-      ? parsedOdo
-      : Math.min(parsedOdo, Math.max(0, Math.round(lastOilKm || 0)));
     const today = getTodayISO();
+    const effectiveOverrides = skipQuickOverrides ? {} : quickOverrides;
+
+    for (const [compName, ov] of Object.entries(effectiveOverrides)) {
+      if (ov.mode === "km") {
+        const kmVal = Math.max(0, Math.round(ov.lastKm ?? 0));
+        if (kmVal > parsedOdo) {
+          setError(
+            `KM terakhir ganti "${compName}" (${formatNumber(kmVal)} km) tidak boleh lebih besar dari odometer (${formatNumber(parsedOdo)} km).`
+          );
+          return;
+        }
+      }
+    }
+
+    setError("");
     const finalName = name.trim() || defaultNameForClass(vehicleClass);
     const parsedTax =
       annualTaxEstimate > 0 ? Math.round(annualTaxEstimate) : undefined;
@@ -221,9 +246,10 @@ export function VehicleModal({
       components: createSmartPresetComponents(
         vehicleClass,
         parsedOdo,
-        parsedOil,
+        null,
         today,
-        selectedPresetOptions
+        selectedPresetOptions,
+        effectiveOverrides
       ),
       serviceLogs: [],
       fuelLogs: [],
@@ -629,47 +655,141 @@ export function VehicleModal({
 
             {step === 3 && (
               <div className="space-y-3">
-                <label className="block text-xs font-semibold text-text-primary">
-                  {vehicleClass === "motor-listrik"
-                    ? "3. Odometer Inspeksi / Servis Reducer Terakhir"
-                    : vehicleClass === "2-tak"
-                    ? "3. Odometer Isi Oli Samping 2T Terakhir"
-                    : "3. Odometer Terakhir Ganti Oli Mesin"}
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJustChangedOil((prev) => !prev);
-                    setLastOilKm(odometer);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-lg border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
-                    justChangedOil
-                      ? "border-accent bg-accent/10 text-accent"
-                      : "border-border-studio bg-bg-main text-text-primary hover:bg-bg-secondary"
-                  }`}
-                >
-                  <span>
-                    Baru saja diservis hari ini ({formatNumber(odometer)} km)
-                  </span>
-                  {justChangedOil && <Check className="h-4 w-4" />}
-                </button>
-
-                {!justChangedOil && (
-                  <div className="flex items-start gap-2">
-                    <FormattedNumberInput
-                      value={lastOilKm}
-                      onChange={setLastOilKm}
-                      unitType="km"
-                      showReadableHint
-                      placeholder="10.500"
-                      className="w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-base font-bold text-text-primary outline-none focus:border-accent"
-                    />
-                    <span className="pt-2.5 text-sm font-semibold text-text-secondary">
-                      km
-                    </span>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-text-primary">
+                      3. Atur Cepat Komponen Utama (Opsional)
+                    </label>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      Pilih kondisi komponen yang Anda ingat, atau biarkan{" "}
+                      <strong>Tidak tahu</strong>. Tanggal opsional (bisa isi KM saja).
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickSetupSubmit(true)}
+                    className="shrink-0 rounded-full border border-border-studio px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+                  >
+                    Lewati langkah ini
+                  </button>
+                </div>
+
+                {error && (
+                  <p className="rounded-lg border border-[#E11D48]/30 bg-[#E11D48]/10 px-3 py-2 text-xs text-[#E11D48]">
+                    {error}
+                  </p>
                 )}
+
+                <div className="max-h-56 divide-y divide-border-studio overflow-y-auto rounded-xl border border-border-studio bg-bg-main">
+                  {quickSetupComponents.map((comp) => {
+                    const ov = quickOverrides[comp.name] ?? { mode: "unknown" };
+                    const kmTooHigh =
+                      ov.mode === "km" && (ov.lastKm ?? 0) > odometer;
+                    return (
+                      <div key={comp.id} className="space-y-2 px-3 py-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-text-primary">
+                            {comp.name}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {(
+                              [
+                                { id: "unknown", label: "Tidak tahu" },
+                                { id: "now", label: "Baru diganti" },
+                                { id: "km", label: "Isi KM" },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setError("");
+                                  setQuickOverrides((prev) => ({
+                                    ...prev,
+                                    [comp.name]:
+                                      opt.id === "km"
+                                        ? {
+                                            mode: "km",
+                                            lastKm:
+                                              prev[comp.name]?.lastKm ??
+                                              Math.max(0, odometer - 500),
+                                            lastDate:
+                                              prev[comp.name]?.lastDate ?? "",
+                                          }
+                                        : { mode: opt.id },
+                                  }));
+                                }}
+                                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                  ov.mode === opt.id
+                                    ? "bg-accent text-white"
+                                    : "border border-border-studio bg-bg-card text-text-secondary hover:text-text-primary"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {ov.mode === "km" && (
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <FormattedNumberInput
+                                  value={ov.lastKm ?? 0}
+                                  onChange={(val) => {
+                                    setError("");
+                                    setQuickOverrides((prev) => ({
+                                      ...prev,
+                                      [comp.name]: {
+                                        ...ov,
+                                        mode: "km",
+                                        lastKm: val,
+                                      },
+                                    }));
+                                  }}
+                                  unitType="km"
+                                  placeholder="KM terakhir"
+                                  className={`w-full rounded-lg border bg-bg-card px-2.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent ${
+                                    kmTooHigh
+                                      ? "border-[#E11D48]"
+                                      : "border-border-studio"
+                                  }`}
+                                />
+                                <span className="text-[11px] font-medium text-text-muted">
+                                  km
+                                </span>
+                              </div>
+                              {kmTooHigh && (
+                                <p className="mt-0.5 text-[10px] font-medium text-[#E11D48]">
+                                  Maksimal {formatNumber(odometer)} km
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <input
+                                type="date"
+                                value={ov.lastDate ?? ""}
+                                onChange={(e) =>
+                                  setQuickOverrides((prev) => ({
+                                    ...prev,
+                                    [comp.name]: {
+                                      ...ov,
+                                      mode: "km",
+                                      lastDate: e.target.value,
+                                    },
+                                  }))
+                                }
+                                aria-label={`Tanggal ganti ${comp.name} (opsional)`}
+                                className="num-mono w-full rounded-lg border border-border-studio bg-bg-card px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
 
                 <div className="border-t border-border-studio pt-3">
                   <div className="mb-2 text-xs font-semibold text-text-primary">
@@ -762,11 +882,11 @@ export function VehicleModal({
                 <button
                   key="btn-submit"
                   type="button"
-                  onClick={handleQuickSetupSubmit}
+                  onClick={() => handleQuickSetupSubmit(false)}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  Cek Kondisi Sekarang
+                  Simpan &amp; Mulai Pantau
                 </button>
               )}
             </div>

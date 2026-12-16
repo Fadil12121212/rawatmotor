@@ -81,13 +81,16 @@ function statusColor(status: ComponentStatus): string {
       return "#D97706";
     case "Terlewat":
       return "#E11D48";
+    case "Belum dicatat":
+      return "#71717A";
   }
 }
 
 function worstStatus(items: ComponentEvaluation[]): ComponentStatus {
   if (items.some((i) => i.status === "Terlewat")) return "Terlewat";
   if (items.some((i) => i.status === "Segera Ganti")) return "Segera Ganti";
-  return "Aman";
+  if (items.some((i) => i.status === "Aman")) return "Aman";
+  return "Belum dicatat";
 }
 
 interface AnatomyExplorerProps {
@@ -395,12 +398,17 @@ export function AnatomyExplorer({
                     {focusedEval.component.name}
                   </h2>
                   <div className="num-mono mt-1 text-xs text-text-secondary">
-                    {focusedEval.kmRemaining <= 0
-                      ? `Terlewat ${formatNumber(
-                          Math.abs(focusedEval.kmRemaining)
-                        )} km`
-                      : `Sisa ${formatNumber(focusedEval.kmRemaining)} km`}{" "}
-                    · Perkiraan {formatDateID(focusedEval.nextServiceDate)}
+                    {focusedEval.status === "Belum dicatat"
+                      ? `Belum ada riwayat ganti · Interval ${formatNumber(
+                          focusedEval.component.intervalKm
+                        )} km / ${focusedEval.component.intervalMonths} bln`
+                      : `${
+                          focusedEval.kmRemaining <= 0
+                            ? `Terlewat ${formatNumber(
+                                Math.abs(focusedEval.kmRemaining)
+                              )} km`
+                            : `Sisa ${formatNumber(focusedEval.kmRemaining)} km`
+                        } · Perkiraan ${formatDateID(focusedEval.nextServiceDate)}`}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -532,11 +540,16 @@ export function AnatomyExplorer({
                     Terakhir Diganti
                   </div>
                   <div className="num-mono mt-1 text-xs font-semibold text-text-primary">
-                    {focusedEval.daysSinceReplacedLabel} ·{" "}
-                    {focusedEval.lastReplacedFormatted}
+                    {focusedEval.status === "Belum dicatat"
+                      ? "Belum dicatat"
+                      : focusedEval.isDateUnset
+                        ? "Waktu belum diatur"
+                        : `${focusedEval.daysSinceReplacedLabel} · ${focusedEval.lastReplacedFormatted}`}
                   </div>
                   <div className="num-mono text-[11px] text-text-secondary">
-                    pada {formatNumber(focusedEval.component.lastServiceKm)} km
+                    {focusedEval.status === "Belum dicatat"
+                      ? "Catat ganti untuk mulai pantau"
+                      : `pada ${formatNumber(focusedEval.component.lastServiceKm)} km`}
                   </div>
                 </div>
                 <div>
@@ -544,21 +557,34 @@ export function AnatomyExplorer({
                     Jadwal Ganti Berikutnya
                   </div>
                   <div className="num-mono mt-1 text-xs font-semibold text-text-primary">
-                    {focusedEval.kmRemaining <= 0
-                      ? `Terlewat ${formatNumber(
-                          Math.abs(focusedEval.kmRemaining)
-                        )} km`
-                      : `${formatNumber(focusedEval.kmRemaining)} km lagi`}{" "}
-                    /{" "}
-                    {focusedEval.daysRemaining <= 0
-                      ? `terlewat ${formatNumber(
-                          Math.abs(focusedEval.daysRemaining)
-                        )} hari`
-                      : `${formatNumber(focusedEval.daysRemaining)} hari lagi`}
+                    {focusedEval.status === "Belum dicatat" ? (
+                      "Belum dijadwalkan"
+                    ) : (
+                      <>
+                        {focusedEval.kmRemaining <= 0
+                          ? `Terlewat ${formatNumber(
+                              Math.abs(focusedEval.kmRemaining)
+                            )} km`
+                          : `${formatNumber(focusedEval.kmRemaining)} km lagi`}
+                        {!focusedEval.isDateUnset && (
+                          <>
+                            {" / "}
+                            {focusedEval.daysRemaining <= 0
+                              ? `terlewat ${formatNumber(
+                                  Math.abs(focusedEval.daysRemaining)
+                                )} hari`
+                              : `${formatNumber(focusedEval.daysRemaining)} hari lagi`}
+                          </>
+                        )}
+                      </>
+                    )}
                   </div>
                   <div className="num-mono text-[11px] text-text-secondary">
-                    Perkiraan {focusedEval.dueDateFormatted} ·{" "}
-                    {focusedEval.dueReason}
+                    {focusedEval.status === "Belum dicatat"
+                      ? `Interval ${formatNumber(
+                          focusedEval.component.intervalKm
+                        )} km / ${focusedEval.component.intervalMonths} bln`
+                      : `Perkiraan ${focusedEval.dueDateFormatted} · ${focusedEval.dueReason}`}
                   </div>
                 </div>
               </div>
