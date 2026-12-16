@@ -164,7 +164,8 @@ export function buildServiceReminderIcsContent(
     `X-WR-CALNAME:Jadwal Servis ${escapeIcsText(vehicle.name)}`,
   ];
 
-  const targets = [...evaluations]
+  const targets = evaluations
+    .filter((e) => e.status !== "Belum dicatat")
     .sort((a, b) => b.maxRatio - a.maxRatio)
     .slice(0, 8);
 

@@ -19,13 +19,11 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  COMPONENT_CATEGORIES,
   PAINT_SWATCHES,
   getPaintSwatch,
 } from "@/lib/presets";
 import {
   calculateHealthSummary,
-  createUniqueId,
   formatNumber,
   getCriticalBrakeAlerts,
   getTodayISO,
@@ -48,6 +46,7 @@ import {
 import { StatusBadge, getStatusBarColor } from "@/components/StatusBadge";
 import { BikeStage } from "@/components/BikeStage";
 import { FormattedNumberInput } from "@/components/FormattedNumberInput";
+import { CustomComponentModal } from "@/components/CustomComponentModal";
 
 interface GarageDashboardProps {
   activeVehicle: Vehicle;
@@ -217,16 +216,6 @@ export function GarageDashboard({
   const [editingComp, setEditingComp] = useState<MaintenanceComponent | null>(
     null
   );
-  const [formName, setFormName] = useState("");
-  const [formCategory, setFormCategory] =
-    useState<ComponentCategory>("Mesin & Pelumas");
-  const [formIntervalKm, setFormIntervalKm] = useState<number>(2500);
-  const [formIntervalMonths, setFormIntervalMonths] = useState("2");
-  const [formLastKm, setFormLastKm] = useState<number>(
-    activeVehicle.currentOdometer
-  );
-  const [formLastDate, setFormLastDate] = useState(getTodayISO());
-  const [formCost, setFormCost] = useState<number>(65000);
 
   const paint = getPaintSwatch(activeVehicle.paintColor);
   const criticalBrakes = getCriticalBrakeAlerts(evaluations);
@@ -427,49 +416,18 @@ export function GarageDashboard({
   };
 
   const openAdjustModal = (comp?: MaintenanceComponent) => {
-    if (comp) {
-      setEditingComp(comp);
-      setFormName(comp.name);
-      setFormCategory(comp.category);
-      setFormIntervalKm(comp.intervalKm);
-      setFormIntervalMonths(String(comp.intervalMonths));
-      setFormLastKm(comp.lastServiceKm);
-      setFormLastDate(comp.lastServiceDate);
-      setFormCost(comp.estimatedCost);
-    } else {
-      setEditingComp(null);
-      setFormName("");
-      setFormCategory("Mesin & Pelumas");
-      setFormIntervalKm(4000);
-      setFormIntervalMonths("4");
-      setFormLastKm(activeVehicle.currentOdometer);
-      setFormLastDate(getTodayISO());
-      setFormCost(50000);
-    }
+    setEditingComp(comp ?? null);
     setLifespanModalOpen(true);
   };
 
-  const handleSaveLifespan = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formName.trim()) return;
-    const payload: MaintenanceComponent = {
-      id: editingComp?.id ?? createUniqueId("custom"),
-      name: formName.trim(),
-      category: formCategory,
-      intervalKm: Math.max(100, Math.round(formIntervalKm || 2500)),
-      intervalMonths: Math.max(1, Math.round(Number(formIntervalMonths) || 2)),
-      lastServiceKm: Math.max(0, Math.round(formLastKm || 0)),
-      lastServiceDate: formLastDate || getTodayISO(),
-      estimatedCost: Math.max(0, Math.round(formCost || 0)),
-      isCustom: editingComp ? editingComp.isCustom : true,
-    };
-
-    if (editingComp) {
-      onUpdateComponent(payload);
-    } else {
-      onAddComponent(payload);
+  const confirmAndDeleteComponent = (comp: MaintenanceComponent) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`Hapus komponen "${comp.name}"?`)
+    ) {
+      return;
     }
-    setLifespanModalOpen(false);
+    onDeleteComponent(comp.id);
   };
 
   return (
@@ -867,6 +825,11 @@ export function GarageDashboard({
                   <h3 className="truncate text-sm font-bold text-text-primary">
                     {shortPartName(c.name)}
                   </h3>
+                  {c.isCustom && (
+                    <span className="shrink-0 rounded-full border border-border-studio bg-bg-secondary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
+                      Kustom
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1">
@@ -880,7 +843,7 @@ export function GarageDashboard({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDeleteComponent(c.id)}
+                    onClick={() => confirmAndDeleteComponent(c)}
                     className="rounded-lg p-1.5 text-text-muted opacity-0 transition-opacity hover:bg-[#E11D48]/10 hover:text-[#E11D48] group-hover:opacity-100"
                     aria-label={`Hapus ${c.name}`}
                   >
@@ -891,7 +854,7 @@ export function GarageDashboard({
                     onClick={() => onQuickService(c.id)}
                     title="Catat Ganti"
                     aria-label={`Catat Ganti ${c.name}`}
-                    className="rounded-lg border border-border-studio bg-bg-main p-1.5 text-[#0F766E] transition-colors hover:border-[#0F766E] hover:bg-[#0F766E] hover:text-white"
+                    className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border-studio bg-bg-main text-[#0F766E] transition-colors hover:border-[#0F766E] hover:bg-[#0F766E] hover:text-white md:min-h-0 md:min-w-0 md:p-1.5"
                   >
                     <Wrench className="h-3.5 w-3.5" />
                   </button>
@@ -1145,19 +1108,21 @@ export function GarageDashboard({
                         >
                           Simpan Jadwal
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const defKm = c.defaultIntervalKm ?? c.intervalKm;
-                            const defMo =
-                              c.defaultIntervalMonths ?? c.intervalMonths;
-                            onUpdateComponentInterval(c.id, defKm, defMo);
-                            setEditingDrawerId(null);
-                          }}
-                          className="rounded border border-border-studio px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
-                        >
-                          Reset Standar
-                        </button>
+                        {!c.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const defKm = c.defaultIntervalKm ?? c.intervalKm;
+                              const defMo =
+                                c.defaultIntervalMonths ?? c.intervalMonths;
+                              onUpdateComponentInterval(c.id, defKm, defMo);
+                              setEditingDrawerId(null);
+                            }}
+                            className="rounded border border-border-studio px-2 py-1 text-[11px] font-semibold text-text-secondary hover:text-text-primary"
+                          >
+                            Reset Standar
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -1232,140 +1197,20 @@ export function GarageDashboard({
 
       {/* Adjust / Add Custom Component Modal */}
       {lifespanModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-border-studio bg-bg-card">
-            <div className="flex items-center justify-between border-b border-border-studio px-5 py-4">
-              <h3 className="text-sm font-bold text-text-primary">
-                {editingComp ? editingComp.name : "Komponen Kustom"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setLifespanModalOpen(false)}
-                className="rounded-lg p-1 text-text-muted hover:bg-bg-secondary"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveLifespan} className="space-y-3 p-5">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">
-                  Nama Komponen
-                </label>
-                <input
-                  type="text"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                  required
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">
-                  Kategori
-                </label>
-                <select
-                  value={formCategory}
-                  onChange={(e) =>
-                    setFormCategory(e.target.value as ComponentCategory)
-                  }
-                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                >
-                  {COMPONENT_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    Interval (km)
-                  </label>
-                  <FormattedNumberInput
-                    value={formIntervalKm}
-                    onChange={setFormIntervalKm}
-                    unitType="km"
-                    showReadableHint
-                    required
-                    className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    Interval (bulan)
-                  </label>
-                  <input
-                    type="number"
-                    value={formIntervalMonths}
-                    onChange={(e) => setFormIntervalMonths(e.target.value)}
-                    min={1}
-                    className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    Servis Terakhir (km)
-                  </label>
-                  <FormattedNumberInput
-                    value={formLastKm}
-                    onChange={setFormLastKm}
-                    unitType="km"
-                    showReadableHint
-                    required
-                    className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-text-secondary">
-                    Tanggal Terakhir
-                  </label>
-                  <input
-                    type="date"
-                    value={formLastDate}
-                    onChange={(e) => setFormLastDate(e.target.value)}
-                    className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                    required
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-text-secondary">
-                  Estimasi Biaya (Rp)
-                </label>
-                <FormattedNumberInput
-                  value={formCost}
-                  onChange={setFormCost}
-                  unitType="rp"
-                  showReadableHint
-                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-                />
-              </div>
-              <div className="flex justify-end gap-2 border-t border-border-studio pt-3">
-                <button
-                  type="button"
-                  onClick={() => setLifespanModalOpen(false)}
-                  className="rounded-lg border border-border-studio px-3.5 py-2 text-xs font-medium text-text-secondary"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
-                >
-                  Simpan
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CustomComponentModal
+          key={editingComp?.id ?? "new-custom-comp"}
+          open={lifespanModalOpen}
+          onClose={() => setLifespanModalOpen(false)}
+          currentOdometer={activeVehicle.currentOdometer}
+          editingComponent={editingComp}
+          onSave={(comp) => {
+            if (editingComp) {
+              onUpdateComponent(comp);
+            } else {
+              onAddComponent(comp);
+            }
+          }}
+        />
       )}
     </div>
   );

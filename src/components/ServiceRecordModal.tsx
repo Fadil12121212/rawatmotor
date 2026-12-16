@@ -99,8 +99,8 @@ export function ServiceRecordModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-bg-secondary hover:text-text-primary"
-            aria-label="Tutup modal"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-bg-secondary hover:text-text-primary md:h-auto md:w-auto md:p-1.5"
+            aria-label="Tutup modal catatan servis"
           >
             <X className="h-4 w-4" />
           </button>

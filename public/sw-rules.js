@@ -7,7 +7,7 @@
   }
 })(typeof self !== "undefined" ? self : globalThis, function () {
   var CACHE_PREFIX = "rawatmotor-";
-  var CACHE_VERSION = "rawatmotor-v3";
+  var CACHE_VERSION = "rawatmotor-v6";
   var STATIC_CACHE_NAME = CACHE_VERSION + "-static";
   var HTML_CACHE_NAME = CACHE_VERSION + "-html";
   var IMAGE_CACHE_NAME = CACHE_VERSION + "-images";
@@ -17,13 +17,15 @@
   // Daftar App Shell terpusat agar mudah ditambah pada fase berikutnya
   var APP_SHELL_ASSETS = [
     "/",
+    "/jadwal-servis",
+    "/panduan",
+    "/privasi",
+    "/sumber",
     "/manifest.webmanifest",
     "/icon",
     "/icon-192",
     "/icon-maskable",
     "/apple-icon",
-    "/images/motor-utama.png",
-    "/images/motor-xray.png",
   ];
 
   function readHeader(headers, name) {

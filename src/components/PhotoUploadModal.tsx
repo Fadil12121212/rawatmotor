@@ -197,8 +197,8 @@ export function PhotoUploadModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-text-muted hover:bg-bg-secondary"
-            aria-label="Tutup"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-bg-secondary md:h-auto md:w-auto md:p-1"
+            aria-label="Tutup modal foto"
           >
             <X className="h-4 w-4" />
           </button>

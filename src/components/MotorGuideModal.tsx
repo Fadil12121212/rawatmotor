@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
+import { buildReportIssueUrl } from "@/lib/siteInfo";
 import {
   X,
   Droplets,
@@ -93,7 +95,7 @@ export function MotorGuideModal({ open, onClose }: MotorGuideModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Tutup panduan"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-bg-main text-text-secondary hover:text-text-primary"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-bg-main text-text-secondary hover:text-text-primary md:h-8 md:w-8"
           >
             <X className="h-4 w-4" />
           </button>
@@ -553,6 +555,53 @@ export function MotorGuideModal({ open, onClose }: MotorGuideModalProps) {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-studio px-5 py-3 text-xs text-text-muted">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/jadwal-servis"
+              onClick={onClose}
+              className="font-medium text-accent hover:underline"
+            >
+              Jadwal Servis 80+ Motor
+            </Link>
+            <Link
+              href="/panduan"
+              onClick={onClose}
+              className="font-medium text-text-secondary hover:text-text-primary"
+            >
+              Panduan &amp; FAQ
+            </Link>
+            <Link
+              href="/privasi"
+              onClick={onClose}
+              className="font-medium text-text-secondary hover:text-text-primary"
+            >
+              Privasi
+            </Link>
+            <Link
+              href="/sumber"
+              onClick={onClose}
+              className="font-medium text-text-secondary hover:text-text-primary"
+            >
+              Sumber Data
+            </Link>
+          </div>
+          {(() => {
+            const reportUrl = buildReportIssueUrl();
+            if (!reportUrl) return null;
+            return (
+              <a
+                href={reportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-accent hover:underline"
+              >
+                Laporkan data keliru
+              </a>
+            );
+          })()}
         </div>
       </div>
     </div>

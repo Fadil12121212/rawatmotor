@@ -48,6 +48,7 @@ interface VehicleModalProps {
   onSave: (vehicle: Vehicle) => void;
   onDelete?: (vehicleId: string) => void;
   initialVehicle?: Vehicle | null;
+  initialModelId?: string | null;
 }
 
 export function VehicleModal({
@@ -56,30 +57,43 @@ export function VehicleModal({
   onSave,
   onDelete,
   initialVehicle,
+  initialModelId,
 }: VehicleModalProps) {
   const isEditing = Boolean(initialVehicle);
+  const preselectedModel = useMemo(
+    () =>
+      !initialVehicle && initialModelId
+        ? BIKE_MODELS.find((m) => m.id === initialModelId) ?? null
+        : null,
+    [initialVehicle, initialModelId]
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(preselectedModel ? 2 : 1);
 
   const [brandFilter, setBrandFilter] = useState<BrandFilter>("Semua");
   const [modelSearch, setModelSearch] = useState("");
   const [selectedModelId, setSelectedModelId] = useState<string>(
-    initialVehicle?.modelId ?? "other"
+    initialVehicle?.modelId ?? preselectedModel?.id ?? "other"
   );
   const [selectedSpecs, setSelectedSpecs] = useState<BikeSpecs | undefined>(
-    initialVehicle?.specs
+    initialVehicle?.specs ?? preselectedModel?.specs
   );
   const [selectedPresetOptions, setSelectedPresetOptions] = useState<
     PresetOptions | undefined
-  >(undefined);
+  >(preselectedModel?.presetOptions);
   const [selectedPaint, setSelectedPaint] = useState<PaintColorId | undefined>(
-    initialVehicle?.paintColor
+    initialVehicle?.paintColor ?? preselectedModel?.defaultPaintId
   );
 
   const [vehicleClass, setVehicleClass] = useState<VehicleClass>(
-    initialVehicle?.vehicleClass ?? "matic-liquid"
+    initialVehicle?.vehicleClass ?? preselectedModel?.category ?? "matic-liquid"
   );
-  const [name, setName] = useState(initialVehicle?.name ?? "");
+  const [name, setName] = useState(
+    initialVehicle?.name ??
+      (preselectedModel
+        ? `${preselectedModel.brand} ${preselectedModel.modelName}`
+        : "")
+  );
   const [plateNumber, setPlateNumber] = useState(
     initialVehicle?.plateNumber ?? ""
   );
@@ -290,8 +304,8 @@ export function VehicleModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-bg-secondary hover:text-text-primary"
-            aria-label="Tutup modal"
+            className="flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-bg-secondary hover:text-text-primary md:h-auto md:w-auto md:p-1.5"
+            aria-label="Tutup modal pengaturan motor"
           >
             <X className="h-4 w-4" />
           </button>

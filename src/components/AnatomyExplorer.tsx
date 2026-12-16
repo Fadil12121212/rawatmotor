@@ -1,7 +1,18 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Lock, Move, RotateCcw, Search, SlidersHorizontal, Wrench } from "lucide-react";
+import {
+  Lock,
+  Move,
+  Plus,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  Wrench,
+} from "lucide-react";
+import { CustomComponentModal } from "@/components/CustomComponentModal";
+import type { MaintenanceComponent } from "@/types/rawatmotor";
 import {
   formatDateID,
   formatNumber,
@@ -105,6 +116,9 @@ interface AnatomyExplorerProps {
     intervalKm: number,
     intervalMonths: number
   ) => void;
+  onAddComponent?: (comp: MaintenanceComponent) => void;
+  onUpdateComponent?: (comp: MaintenanceComponent) => void;
+  onDeleteComponent?: (componentId: string) => void;
 }
 
 export function AnatomyExplorer({
@@ -115,6 +129,9 @@ export function AnatomyExplorer({
   onSavePinPosition,
   onQuickService,
   onUpdateComponentInterval,
+  onAddComponent,
+  onUpdateComponent,
+  onDeleteComponent,
 }: AnatomyExplorerProps) {
   const [selectedArea, setSelectedArea] = useState<AreaId>("semua");
   const [focusedComponentId, setFocusedComponentId] = useState<string | null>(
@@ -123,6 +140,9 @@ export function AnatomyExplorer({
   const [searchQuery, setSearchQuery] = useState("");
   const [editPinsMode, setEditPinsMode] = useState(false);
   const [draggingArea, setDraggingArea] = useState<AreaId | null>(null);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [editingCustomComp, setEditingCustomComp] =
+    useState<MaintenanceComponent | null>(null);
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(
     null
   );
@@ -229,12 +249,27 @@ export function AnatomyExplorer({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setEditPinsMode((prev) => !prev);
-            setDraggingArea(null);
-          }}
+        <div className="flex items-center gap-2">
+          {onAddComponent && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCustomComp(null);
+                setCustomModalOpen(true);
+              }}
+              aria-label="Tambah komponen kustom"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border-studio bg-bg-card px-3.5 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent md:min-h-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>+ Komponen</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setEditPinsMode((prev) => !prev);
+              setDraggingArea(null);
+            }}
           className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
             editPinsMode
               ? "border-accent bg-accent text-white"
@@ -253,6 +288,7 @@ export function AnatomyExplorer({
             </>
           )}
         </button>
+        </div>
       </div>
 
       {/* 2-Column Split Layout (lg:col-span-5 Left Stage+List | lg:col-span-7 Right Clean Detail) */}
@@ -394,9 +430,16 @@ export function AnatomyExplorer({
               {/* Header */}
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="editorial-heading text-lg font-bold text-text-primary">
-                    {focusedEval.component.name}
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="editorial-heading text-lg font-bold text-text-primary">
+                      {focusedEval.component.name}
+                    </h2>
+                    {focusedEval.component.isCustom && (
+                      <span className="rounded-full border border-border-studio bg-bg-secondary px-2 py-0.5 text-[10px] font-semibold text-text-secondary">
+                        Kustom
+                      </span>
+                    )}
+                  </div>
                   <div className="num-mono mt-1 text-xs text-text-secondary">
                     {focusedEval.status === "Belum dicatat"
                       ? `Belum ada riwayat ganti · Interval ${formatNumber(
@@ -413,6 +456,41 @@ export function AnatomyExplorer({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={focusedEval.status} />
+                  {focusedEval.component.isCustom && onUpdateComponent && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCustomComp(focusedEval.component);
+                        setCustomModalOpen(true);
+                      }}
+                      aria-label={`Edit komponen ${focusedEval.component.name}`}
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border-studio bg-bg-main px-3 text-xs font-semibold text-text-primary hover:border-accent md:min-h-[40px]"
+                    >
+                      <span>Edit</span>
+                    </button>
+                  )}
+                  {focusedEval.component.isCustom && onDeleteComponent && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          typeof window !== "undefined" &&
+                          !window.confirm(
+                            `Hapus komponen "${focusedEval.component.name}"?`
+                          )
+                        ) {
+                          return;
+                        }
+                        onDeleteComponent(focusedEval.component.id);
+                        setFocusedComponentId(null);
+                      }}
+                      aria-label={`Hapus komponen ${focusedEval.component.name}`}
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border border-border-studio bg-bg-main px-2.5 text-xs font-semibold text-[#E11D48] hover:bg-[#E11D48]/10 md:min-h-[40px] md:min-w-0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Hapus</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -490,29 +568,31 @@ export function AnatomyExplorer({
                   >
                     Simpan Jadwal
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const defKm =
-                        focusedEval.component.defaultIntervalKm ??
-                        focusedEval.component.intervalKm;
-                      const defMo =
-                        focusedEval.component.defaultIntervalMonths ??
-                        focusedEval.component.intervalMonths;
-                      onUpdateComponentInterval(
-                        focusedEval.component.id,
-                        defKm,
-                        defMo
-                      );
-                      setScheduleKm(defKm);
-                      setScheduleMonths(String(defMo));
-                      setEditingScheduleId(null);
-                    }}
-                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-studio px-2.5 text-xs font-semibold text-text-secondary hover:text-text-primary"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    <span>Reset Standar</span>
-                  </button>
+                  {!focusedEval.component.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const defKm =
+                          focusedEval.component.defaultIntervalKm ??
+                          focusedEval.component.intervalKm;
+                        const defMo =
+                          focusedEval.component.defaultIntervalMonths ??
+                          focusedEval.component.intervalMonths;
+                        onUpdateComponentInterval(
+                          focusedEval.component.id,
+                          defKm,
+                          defMo
+                        );
+                        setScheduleKm(defKm);
+                        setScheduleMonths(String(defMo));
+                        setEditingScheduleId(null);
+                      }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-studio px-2.5 text-xs font-semibold text-text-secondary hover:text-text-primary"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Reset Standar</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -721,6 +801,24 @@ export function AnatomyExplorer({
           )}
         </div>
       </div>
+
+      {customModalOpen && (
+        <CustomComponentModal
+          key={editingCustomComp?.id ?? "new-anatomy-custom"}
+          open={customModalOpen}
+          onClose={() => setCustomModalOpen(false)}
+          currentOdometer={vehicle.currentOdometer}
+          editingComponent={editingCustomComp}
+          onSave={(comp) => {
+            if (editingCustomComp && onUpdateComponent) {
+              onUpdateComponent(comp);
+            } else if (onAddComponent) {
+              onAddComponent(comp);
+            }
+            setFocusedComponentId(comp.id);
+          }}
+        />
+      )}
     </div>
   );
 }

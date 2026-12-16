@@ -7,6 +7,7 @@ import {
   calculateFuelSegments,
   calculateHealthScore,
   calculateHealthSummary,
+  calculateUpcomingCost60Days,
   calculateVehicleTco,
   evaluateComponent,
   getCriticalBrakeAlerts,
@@ -35,6 +36,13 @@ import {
   formatWorkshopServiceTag,
 } from "@/lib/certificateText";
 import { wrapTextLines } from "@/lib/textWrap";
+import { buildReportIssueUrl } from "@/lib/siteInfo";
+import {
+  getBikeModelBySlug,
+  getRelatedBikeModels,
+  getScheduleForModel,
+  getValidBikeModels,
+} from "@/lib/serviceScheduleData";
 import {
   BACKUP_FASE4_KEY,
   DEMO_STORAGE_KEY,
@@ -1017,4 +1025,171 @@ test("public/sw-rules.js handles strategies, ignored requests, and obsolete cach
     active
   );
   assert.deepEqual(toDelete, ["rawatmotor-v1", "rawatmotor-v2"]);
+  assert.equal(swRules.CACHE_VERSION, "rawatmotor-v6");
+  assert.ok(swRules.APP_SHELL_ASSETS.includes("/jadwal-servis"));
+  assert.ok(swRules.APP_SHELL_ASSETS.includes("/panduan"));
+  assert.ok(swRules.APP_SHELL_ASSETS.includes("/privasi"));
+  assert.ok(swRules.APP_SHELL_ASSETS.includes("/sumber"));
+  assert.equal(
+    swRules.APP_SHELL_ASSETS.some((u: string) => u.startsWith("/images/")),
+    false
+  );
+});
+
+test("buildReportIssueUrl hides button on placeholders, formats WhatsApp or mailto, and omits private fields", () => {
+  assert.equal(buildReportIssueUrl("Honda Vario 160", "Oli Mesin"), null);
+
+  const waUrl = buildReportIssueUrl(
+    "Honda Vario 160",
+    "Oli Mesin",
+    "6281234567890",
+    ""
+  );
+  assert.ok(waUrl && waUrl.startsWith("https://wa.me/6281234567890?text="));
+  assert.ok(decodeURIComponent(waUrl).includes("Honda Vario 160"));
+  assert.ok(decodeURIComponent(waUrl).includes("Oli Mesin"));
+
+  const mailUrl = buildReportIssueUrl(
+    "Yamaha NMAX 155",
+    "V-Belt",
+    "[ISI PEMILIK]",
+    "halo@contoh.id"
+  );
+  assert.ok(mailUrl && mailUrl.startsWith("mailto:halo@contoh.id?"));
+  assert.ok(decodeURIComponent(mailUrl).includes("Yamaha NMAX 155"));
+  assert.ok(decodeURIComponent(mailUrl).includes("V-Belt"));
+});
+
+test("serviceScheduleData validates 80+ models, metadata limits (<=60 / <=155), and 5 related models", () => {
+  const { valid, skipped } = getValidBikeModels();
+  assert.ok(valid.length >= 80);
+  assert.equal(skipped.length, 0);
+
+  const titles = new Set<string>();
+  const descriptions = new Set<string>();
+
+  for (const model of valid) {
+    const bundle = getScheduleForModel(model);
+    assert.ok(bundle.components.length > 0);
+    assert.ok(
+      bundle.metadataTitle.length <= 60,
+      `Title too long for ${model.id}: ${bundle.metadataTitle}`
+    );
+    assert.ok(
+      bundle.metadataDescription.length <= 155,
+      `Description too long for ${model.id}: ${bundle.metadataDescription}`
+    );
+    assert.equal(bundle.faqs.length, 3);
+    titles.add(bundle.metadataTitle);
+    descriptions.add(bundle.metadataDescription);
+  }
+
+  assert.equal(titles.size, valid.length);
+  assert.equal(descriptions.size, valid.length);
+
+  const vario160 = getBikeModelBySlug("honda-vario-160");
+  assert.ok(vario160 !== null);
+  const related = getRelatedBikeModels(vario160!, 5);
+  assert.equal(related.length, 5);
+  assert.equal(related.some((r) => r.id === "honda-vario-160"), false);
+});
+
+test("custom components support partial intervals without NaN, 'Belum dicatat', .ics, health score, and JSON round-trip", () => {
+  // 1. Month-only custom component (intervalKm = 0, intervalMonths = 6)
+  const monthOnly = {
+    id: "custom-lampu",
+    name: "Lampu LED Kustom",
+    category: "Kelistrikan" as const,
+    intervalKm: 0,
+    intervalMonths: 6,
+    lastServiceKm: 10000,
+    lastServiceDate: "2026-07-01",
+    hasServiceHistory: true,
+    estimatedCost: 150000,
+    isCustom: true,
+  };
+  const evMonth = evaluateComponent(monthOnly, 12000, 35, "2026-12-16");
+  assert.equal(Number.isNaN(evMonth.remainingPct), false);
+  assert.equal(evMonth.triggerBy, "time");
+  assert.ok(evMonth.status === "Segera Ganti" || evMonth.status === "Terlewat");
+
+  // 2. KM-only custom component (intervalKm = 4000, intervalMonths = 0)
+  const kmOnly = {
+    id: "custom-rantai",
+    name: "Rantai Gold Kustom",
+    category: "CVT & Penggerak" as const,
+    intervalKm: 4000,
+    intervalMonths: 0,
+    lastServiceKm: 10000,
+    lastServiceDate: "2026-12-01",
+    hasServiceHistory: true,
+    estimatedCost: 220000,
+    isCustom: true,
+  };
+  const evKm = evaluateComponent(kmOnly, 12000, 35, "2026-12-16");
+  assert.equal(Number.isNaN(evKm.remainingPct), false);
+  assert.equal(evKm.triggerBy, "km");
+  assert.equal(evKm.remainingPct, 50);
+
+  // 3. Unrecorded custom component -> "Belum dicatat", excluded from .ics & upcoming cost
+  const unrecordedCustom = {
+    id: "custom-unrec",
+    name: "Filter Oli Kustom",
+    category: "Mesin & Pelumas" as const,
+    intervalKm: 5000,
+    intervalMonths: 6,
+    lastServiceKm: 0,
+    lastServiceDate: "",
+    hasServiceHistory: false,
+    estimatedCost: 45000,
+    isCustom: true,
+  };
+  const evUnrec = evaluateComponent(unrecordedCustom, 12000, 35, "2026-12-16");
+  assert.equal(evUnrec.status, "Belum dicatat");
+
+  const extra = {
+    id: "custom-oli2",
+    name: "Oli Sok Kustom",
+    category: "Pengereman & Ban" as const,
+    intervalKm: 15000,
+    intervalMonths: 12,
+    lastServiceKm: 11000,
+    lastServiceDate: "2026-11-01",
+    hasServiceHistory: true,
+    estimatedCost: 95000,
+    isCustom: true,
+  };
+  const evExtra = evaluateComponent(extra, 12000, 35, "2026-12-16");
+
+  const evals = [evMonth, evKm, evUnrec, evExtra];
+  const summary = calculateHealthSummary(evals);
+  assert.equal(summary.recordedCount, 3);
+  assert.equal(summary.isEnoughData, true);
+  assert.equal(Number.isNaN(calculateUpcomingCost60Days(evals)), false);
+
+  const bike = makeVehicle({
+    currentOdometer: 12000,
+    components: [monthOnly, kmOnly, unrecordedCustom, extra],
+  });
+  const ics = buildServiceReminderIcsContent(bike, evals);
+  assert.ok(ics.includes("Lampu LED Kustom"));
+  assert.ok(ics.includes("Rantai Gold Kustom"));
+  assert.equal(ics.includes("Filter Oli Kustom"), false);
+
+  // 4. JSON backup round-trip preserves isCustom
+  const jsonText = JSON.stringify({
+    app: "rawatmotor",
+    version: 2,
+    exportedAt: "2026-12-16T00:00:00Z",
+    data: {
+      version: 2,
+      activeVehicleId: bike.id,
+      hasSampleData: false,
+      lastBackupAt: null,
+      vehicles: [bike],
+    },
+  });
+  const parsed = parseBackupPayloadText(jsonText);
+  assert.equal(parsed.store.vehicles[0].components[0].isCustom, true);
+  assert.equal(parsed.store.vehicles[0].components[2].hasServiceHistory, false);
 });

@@ -1,4 +1,4 @@
-importScripts("/sw-rules.js?v=rawatmotor-v3");
+importScripts("/sw-rules.js?v=rawatmotor-v6");
 
 const RULES = self.RawatMotorSwRules;
 const ACTIVE_CACHES = [

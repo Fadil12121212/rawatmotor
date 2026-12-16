@@ -110,6 +110,7 @@ export interface PresetOptions {
   hasOilFilter?: boolean;
   isMidDriveEv?: boolean;
   isBeltOrChainEv?: boolean;
+  deterministicIds?: boolean;
 }
 
 const MATIC_AIR_PRESETS: ComponentPresetItem[] = [
@@ -1108,8 +1109,10 @@ export function createPresetComponents(
       break;
   }
 
-  return base.map((item) => ({
-    id: `${item.key}-${Math.random().toString(36).slice(2, 7)}`,
+  return base.map((item, idx) => ({
+    id: options?.deterministicIds
+      ? `${item.key}-${idx + 1}`
+      : `${item.key}-${Math.random().toString(36).slice(2, 7)}`,
     name: item.name,
     category: item.category,
     intervalKm: item.intervalKm,

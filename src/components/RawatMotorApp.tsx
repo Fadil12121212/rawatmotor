@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Gauge,
   HelpCircle,
@@ -28,6 +29,7 @@ import {
   shouldRemindBackup,
 } from "@/lib/storage";
 import { ensureCanvasFontsLoaded } from "@/lib/shareCardCanvas";
+import { BIKE_MODELS } from "@/lib/bikeModels";
 import {
   deleteBikePhoto,
   loadBikePhoto,
@@ -73,7 +75,11 @@ const TABS: {
   { id: "struk", label: "Struk", icon: Receipt },
 ];
 
-export function RawatMotorApp() {
+export function RawatMotorApp({
+  introSlot,
+}: {
+  introSlot?: React.ReactNode;
+} = {}) {
   const [store, setStore] = useState<RawatMotorStore | null>(null);
   const [mode, setMode] = useState<AppMode>("demo");
   const [activeTab, setActiveTab] = useState<MainTab>("garasi");
@@ -98,6 +104,9 @@ export function RawatMotorApp() {
   const [preselectedComponentId, setPreselectedComponentId] = useState<
     string | null
   >(null);
+  const [preselectedModelId, setPreselectedModelId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     const syncFromStorage = () => {
@@ -110,7 +119,41 @@ export function RawatMotorApp() {
       setDemoPhotoNotice(false);
     };
 
-    const frame = window.requestAnimationFrame(syncFromStorage);
+    const handleModelQueryParam = () => {
+      const params = new URLSearchParams(window.location.search);
+      const modelSlug = params.get("model")?.trim();
+      const startSetup = params.get("mulai") === "1";
+      if (!modelSlug && !startSetup) return;
+
+      const matched = modelSlug
+        ? BIKE_MODELS.find((m) => m.id === modelSlug)
+        : null;
+
+      params.delete("model");
+      params.delete("mulai");
+      const nextSearch = params.toString();
+      const cleanUrl = `${window.location.pathname}${
+        nextSearch ? `?${nextSearch}` : ""
+      }${window.location.hash}`;
+      window.history.replaceState(null, "", cleanUrl);
+
+      if (modelSlug && !matched) return;
+      if (getActiveMode() === "demo") {
+        setActiveMode("user");
+        const userStore = loadUserStore();
+        setMode("user");
+        setStore(userStore);
+      }
+      setEditingVehicle(null);
+      setReplaceSampleOnSave(false);
+      setPreselectedModelId(matched ? matched.id : null);
+      setVehicleModalOpen(true);
+    };
+
+    const frame = window.requestAnimationFrame(() => {
+      syncFromStorage();
+      handleModelQueryParam();
+    });
     window.addEventListener("rawatmotor-storage-updated", syncFromStorage);
 
     // Online / offline indicator
@@ -598,6 +641,9 @@ export function RawatMotorApp() {
   };
 
   if (!store) {
+    if (introSlot) {
+      return <>{introSlot}</>;
+    }
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg-main">
         <div className="text-xs font-medium text-text-muted">RawatMotor</div>
@@ -704,7 +750,8 @@ export function RawatMotorApp() {
               <button
                 type="button"
                 onClick={() => setWorkshopHandoffOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0F766E] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#115E59]"
+                aria-label="Buka Mode Bengkel"
+                className="inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0F766E] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#115E59]"
               >
                 <Wrench className="h-3.5 w-3.5 shrink-0" />
                 <span>Bengkel</span>
@@ -714,7 +761,7 @@ export function RawatMotorApp() {
             <button
               type="button"
               onClick={() => setIntervalGuideOpen(true)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary"
               aria-label="Panduan Dunia Motor"
             >
               <HelpCircle className="h-4 w-4" />
@@ -723,7 +770,7 @@ export function RawatMotorApp() {
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border-studio bg-bg-main text-text-secondary"
               aria-label="Ubah tema"
             >
               {isDark ? (
@@ -767,7 +814,7 @@ export function RawatMotorApp() {
                     }))
                   }
                   aria-label="Pilih motor aktif"
-                  className="max-w-[180px] truncate rounded-full border border-border-studio bg-bg-card px-3.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent sm:max-w-[240px]"
+                  className="min-h-[44px] max-w-[180px] truncate rounded-full border border-border-studio bg-bg-card px-3.5 py-1.5 text-xs font-semibold text-text-primary outline-none focus:border-accent sm:max-w-[240px] md:min-h-0"
                 >
                   {store.vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
@@ -782,7 +829,7 @@ export function RawatMotorApp() {
                     setReplaceSampleOnSave(false);
                     setVehicleModalOpen(true);
                   }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-border-studio bg-bg-card text-text-secondary hover:border-accent hover:text-text-primary"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border-studio bg-bg-card text-text-secondary hover:border-accent hover:text-text-primary md:h-8 md:w-8"
                   aria-label="Atur motor"
                   title="Atur Motor"
                 >
@@ -795,7 +842,8 @@ export function RawatMotorApp() {
                     setReplaceSampleOnSave(false);
                     setVehicleModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-card px-3 py-1.5 text-xs font-semibold text-accent hover:border-accent"
+                  aria-label="Tambah motor baru"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full border border-border-studio bg-bg-card px-3 py-1.5 text-xs font-semibold text-accent hover:border-accent md:min-h-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Motor</span>
@@ -918,6 +966,9 @@ export function RawatMotorApp() {
                 onSavePinPosition={handleSavePinPosition}
                 onQuickService={openQuickService}
                 onUpdateComponentInterval={handleUpdateComponentInterval}
+                onAddComponent={handleAddComponent}
+                onUpdateComponent={handleUpdateComponent}
+                onDeleteComponent={handleDeleteComponent}
               />
             )}
 
@@ -942,16 +993,36 @@ export function RawatMotorApp() {
             )}
           </>
         )}
+
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border-studio pt-4 text-xs text-text-muted">
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/jadwal-servis" className="hover:text-text-primary">
+              Jadwal Servis
+            </Link>
+            <Link href="/panduan" className="hover:text-text-primary">
+              Panduan
+            </Link>
+            <Link href="/privasi" className="hover:text-text-primary">
+              Privasi
+            </Link>
+            <Link href="/sumber" className="hover:text-text-primary">
+              Sumber Data
+            </Link>
+          </div>
+          <span>RawatMotor · mrfdl</span>
+        </footer>
       </main>
 
       {/* Modals */}
       {vehicleModalOpen && (
         <VehicleModal
-          key={editingVehicle?.id ?? "new-vehicle"}
+          key={editingVehicle?.id ?? preselectedModelId ?? "new-vehicle"}
           open={vehicleModalOpen}
+          initialModelId={preselectedModelId}
           onClose={() => {
             setVehicleModalOpen(false);
             setReplaceSampleOnSave(false);
+            setPreselectedModelId(null);
           }}
           onSave={handleSaveVehicle}
           onDelete={

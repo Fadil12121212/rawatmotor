@@ -19,6 +19,9 @@ export const metadata: Metadata = {
   title: "RawatMotor — Buku Servis Digital & Inspektor Anatomi Motor Indonesia",
   description:
     "Pantau jadwal ganti oli, rem, CVT, ban, dan pajak STNK untuk 80+ model motor Indonesia. Dilengkapi inspektor anatomi visual, Mode Bengkel, dan sertifikat rawat .PNG offline.",
+  alternates: {
+    canonical: "/",
+  },
   applicationName: "RawatMotor",
   authors: [{ name: "mrfdl" }],
   verification: {

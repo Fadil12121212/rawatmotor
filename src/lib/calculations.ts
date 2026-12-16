@@ -185,27 +185,33 @@ export function evaluateComponent(
   vehicleContext?: Pick<Vehicle, "currentOdometer" | "serviceLogs">
 ): ComponentEvaluation {
   const isRecorded = resolveComponentHasHistory(component, vehicleContext);
-  const totalIntervalDays = Math.max(1, component.intervalMonths * 30.4);
+  const hasKmInterval = component.intervalKm > 0;
+  const hasMonthInterval = component.intervalMonths > 0;
+  const totalIntervalDays = hasMonthInterval
+    ? Math.max(1, component.intervalMonths * 30.4)
+    : 0;
   const isDateUnset =
-    !component.lastServiceDate || component.lastServiceDate.trim() === "";
+    !hasMonthInterval ||
+    !component.lastServiceDate ||
+    component.lastServiceDate.trim() === "";
 
   if (!isRecorded) {
     return {
       component,
       kmUsed: 0,
       kmSinceReplaced: 0,
-      kmRemaining: component.intervalKm,
+      kmRemaining: hasKmInterval ? component.intervalKm : 0,
       daysElapsed: 0,
       daysSinceReplaced: 0,
       daysSinceReplacedLabel: "Belum dicatat",
       lastReplacedFormatted: "Belum dicatat",
-      daysRemaining: Math.round(totalIntervalDays),
+      daysRemaining: hasMonthInterval ? Math.round(totalIntervalDays) : 0,
       kmRatio: 0,
       timeRatio: 0,
       maxRatio: 0,
       remainingPct: 100,
       status: "Belum dicatat",
-      triggerBy: "km",
+      triggerBy: hasKmInterval ? "km" : "time",
       triggerLabel: "Belum ada riwayat ganti",
       nextServiceDate: todayISO,
       dueDateFormatted: "Belum dijadwalkan",
@@ -217,18 +223,27 @@ export function evaluateComponent(
   }
 
   const kmUsed = Math.max(0, currentOdometer - component.lastServiceKm);
-  const kmRemaining = component.intervalKm - kmUsed;
-  const kmRatio = component.intervalKm > 0 ? kmUsed / component.intervalKm : 0;
+  const kmRemaining = hasKmInterval ? component.intervalKm - kmUsed : 0;
+  const kmRatio = hasKmInterval ? kmUsed / component.intervalKm : 0;
 
   const daysElapsed = isDateUnset
     ? 0
     : diffDays(component.lastServiceDate, todayISO);
-  const daysRemaining = Math.round(totalIntervalDays - daysElapsed);
-  const timeRatio = isDateUnset ? 0 : daysElapsed / totalIntervalDays;
+  const daysRemaining = isDateUnset
+    ? 0
+    : Math.round(totalIntervalDays - daysElapsed);
+  const timeRatio =
+    isDateUnset || totalIntervalDays <= 0 ? 0 : daysElapsed / totalIntervalDays;
 
   const maxRatio = Math.max(kmRatio, timeRatio);
   const triggerBy: "km" | "time" =
-    isDateUnset || kmRatio >= timeRatio ? "km" : "time";
+    !hasMonthInterval || isDateUnset
+      ? "km"
+      : !hasKmInterval
+        ? "time"
+        : kmRatio >= timeRatio
+          ? "km"
+          : "time";
 
   let remainingPct: number;
   if (maxRatio >= 1) {
@@ -260,12 +275,18 @@ export function evaluateComponent(
   }
 
   const effectiveDailyKm = Math.max(5, dailyKm);
-  const daysUntilKmDue =
-    kmRemaining <= 0 ? 0 : Math.ceil(kmRemaining / effectiveDailyKm);
-  const daysUntilTimeDue = Math.max(0, daysRemaining);
-  const estimatedDaysUntilDue = isDateUnset
-    ? daysUntilKmDue
-    : Math.min(daysUntilKmDue, daysUntilTimeDue);
+  const daysUntilKmDue = !hasKmInterval
+    ? 9999
+    : kmRemaining <= 0
+      ? 0
+      : Math.ceil(kmRemaining / effectiveDailyKm);
+  const daysUntilTimeDue = isDateUnset ? 9999 : Math.max(0, daysRemaining);
+  const estimatedDaysUntilDue =
+    hasKmInterval && !isDateUnset
+      ? Math.min(daysUntilKmDue, daysUntilTimeDue)
+      : hasKmInterval
+        ? daysUntilKmDue
+        : daysUntilTimeDue;
   const nextServiceDate = addDaysISO(todayISO, estimatedDaysUntilDue);
 
   const daysSinceReplaced = daysElapsed;

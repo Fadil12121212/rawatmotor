@@ -39,17 +39,23 @@ export function BikeStage({
         <img
           src={photoDataUrl}
           alt={vehicleName}
+          loading={xray ? "lazy" : undefined}
+          decoding="async"
           className={`${className} rounded-xl object-contain drop-shadow-[0_14px_20px_rgba(0,0,0,0.18)] ${
             xray ? "opacity-80 contrast-110" : ""
           }`}
         />
       ) : (
-        <svg
-          viewBox="0 0 520 350"
-          className={`${className} select-none`}
-          role="img"
-          aria-label={vehicleName}
-        >
+        <>
+          <span className="absolute bottom-1 left-1 rounded-full border border-border-studio bg-bg-card/90 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-text-muted">
+            Ilustrasi
+          </span>
+          <svg
+            viewBox="0 0 520 350"
+            className={`${className} select-none`}
+            role="img"
+            aria-label={`Ilustrasi ${vehicleName}`}
+          >
           {/* Studio Ground Shadow */}
           <ellipse
             cx="248"
@@ -380,14 +386,16 @@ export function BikeStage({
               />
             </g>
           )}
-        </svg>
+          </svg>
+        </>
       )}
 
       {onOpenPhotoModal && (
         <button
           type="button"
           onClick={onOpenPhotoModal}
-          className="absolute bottom-1 right-1 inline-flex items-center gap-1.5 rounded-full border border-border-studio bg-bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-text-primary shadow-sm backdrop-blur-sm transition-colors hover:border-accent hover:text-accent"
+          aria-label={photoDataUrl ? "Ganti foto motor" : "Unggah foto motor"}
+          className="absolute bottom-1 right-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border-studio bg-bg-card/95 px-3 py-1.5 text-[11px] font-semibold text-text-primary shadow-sm backdrop-blur-sm transition-colors hover:border-accent hover:text-accent md:min-h-0"
         >
           <Camera className="h-3.5 w-3.5 text-accent" />
           <span>{photoDataUrl ? "Ganti Foto" : "+ Foto Motor"}</span>
