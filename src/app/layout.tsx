@@ -15,7 +15,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://rawatmotor.vercel.app"),
+  metadataBase: new URL("https://rawatmotor-dusky.vercel.app"),
   title: "RawatMotor — Buku Servis Digital & Inspektor Anatomi Motor Indonesia",
   description:
     "Pantau jadwal ganti oli, rem, CVT, ban, dan pajak STNK untuk 80+ model motor Indonesia. Dilengkapi inspektor anatomi visual, Mode Bengkel, dan sertifikat rawat .PNG offline.",
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "id_ID",
-    url: "https://rawatmotor.vercel.app",
+    url: "https://rawatmotor-dusky.vercel.app",
     siteName: "RawatMotor",
     title: "RawatMotor — Buku Servis Digital & Inspektor Anatomi Motor Indonesia",
     description:

@@ -115,7 +115,7 @@ export default function OpenGraphImage() {
               display: "flex",
             }}
           >
-            rawatmotor.vercel.app
+            rawatmotor-dusky.vercel.app
           </div>
         </div>
 

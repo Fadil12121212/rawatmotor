@@ -2,7 +2,7 @@
 
 **Buku Servis Digital, Pelacak Jadwal Ganti Suku Cadang, & Inspektor Anatomi Motor Indonesia** oleh **mrfdl**.
 
-**Demo Live:** [https://rawatmotor.vercel.app](https://rawatmotor.vercel.app)
+**Demo Live:** [https://rawatmotor-dusky.vercel.app](https://rawatmotor-dusky.vercel.app)
 
 RawatMotor membantu pengendara sepeda motor di Indonesia memantau keausan tiap komponen — mulai dari oli mesin, CVT/rantai, kampas rem, hingga pajak STNK & SIM C — dengan perhitungan pemicu ganda (*Dual-Trigger* jarak tempuh `km` dan waktu `bulan`), rekomendasi oli serta merek suku cadang OEM/aftermarket, dan dokumentasi siap bengkel.
 
