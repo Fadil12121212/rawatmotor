@@ -812,9 +812,12 @@ export function GarageDashboard({
                 />
               </div>
 
-              {/* Baris 4: Catatan Waktu Ringkas 1 Baris */}
-              <div className="num-mono truncate text-[11px] text-[#71717A]">
-                Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted}) · Target ganti {ev.dueDateFormatted}
+              {/* Baris 4: Catatan Waktu 2 Baris (Anti-Potong) */}
+              <div className="num-mono space-y-0.5 border-t border-border-studio pt-2.5 text-[11px] leading-snug text-[#71717A]">
+                <div>
+                  Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted})
+                </div>
+                <div>Target ganti {ev.dueDateFormatted}</div>
               </div>
             </div>
           );
@@ -973,8 +976,11 @@ export function GarageDashboard({
                       />
                     </div>
 
-                    <div className="num-mono text-[11px] text-[#71717A]">
-                      Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted}) · Target ganti {ev.dueDateFormatted}
+                    <div className="num-mono space-y-0.5 border-t border-border-studio pt-2 text-[11px] leading-snug text-[#71717A]">
+                      <div>
+                        Diganti {ev.daysSinceReplacedLabel} ({ev.lastReplacedFormatted})
+                      </div>
+                      <div>Target ganti {ev.dueDateFormatted}</div>
                     </div>
                   </div>
                 );

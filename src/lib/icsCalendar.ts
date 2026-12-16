@@ -1,5 +1,5 @@
 import { formatNumber, formatRupiah } from "@/lib/calculations";
-import { ComponentEvaluation, Vehicle } from "@/types/rawatmotor";
+import type { ComponentEvaluation, Vehicle } from "@/types/rawatmotor";
 
 function escapeIcsText(text: string): string {
   return text

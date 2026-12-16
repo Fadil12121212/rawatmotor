@@ -360,6 +360,41 @@ export function RawatMotorApp() {
     }));
   };
 
+  const handleDeleteServiceLog = (logId: string) => {
+    updateActiveVehicle((v) => ({
+      ...v,
+      serviceLogs: v.serviceLogs.filter((s) => s.id !== logId),
+    }));
+  };
+
+  const handleDeleteFuelLog = (logId: string) => {
+    updateActiveVehicle((v) => ({
+      ...v,
+      fuelLogs: v.fuelLogs.filter((f) => f.id !== logId),
+    }));
+  };
+
+  const handleDeleteVehicle = async (vehicleId: string) => {
+    await deleteBikePhoto(vehicleId);
+    setBikePhotos((prev) => {
+      const next = { ...prev };
+      delete next[vehicleId];
+      return next;
+    });
+    updateStore((prev) => {
+      const remaining = prev.vehicles.filter((v) => v.id !== vehicleId);
+      const nextActive =
+        prev.activeVehicleId === vehicleId
+          ? remaining[0]?.id ?? null
+          : prev.activeVehicleId;
+      return {
+        ...prev,
+        vehicles: remaining,
+        activeVehicleId: nextActive,
+      };
+    });
+  };
+
   const openQuickService = (componentId: string) => {
     setPreselectedComponentId(componentId);
     setServiceModalOpen(true);
@@ -626,6 +661,8 @@ export function RawatMotorApp() {
                 onAddTrip={handleAddTrip}
                 onDeleteTrip={handleDeleteTrip}
                 onAddFuelLog={handleAddFuelLog}
+                onDeleteServiceLog={handleDeleteServiceLog}
+                onDeleteFuelLog={handleDeleteFuelLog}
               />
             )}
           </>
@@ -642,6 +679,11 @@ export function RawatMotorApp() {
             setReplaceSampleOnSave(false);
           }}
           onSave={handleSaveVehicle}
+          onDelete={
+            editingVehicle && store.vehicles.length > 1
+              ? handleDeleteVehicle
+              : undefined
+          }
           initialVehicle={editingVehicle}
         />
       )}

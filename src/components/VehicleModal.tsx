@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Search, Trash2, X } from "lucide-react";
 import {
   BIKE_MODELS,
   BikeModelSpec,
@@ -43,6 +43,7 @@ interface VehicleModalProps {
   open: boolean;
   onClose: () => void;
   onSave: (vehicle: Vehicle) => void;
+  onDelete?: (vehicleId: string) => void;
   initialVehicle?: Vehicle | null;
 }
 
@@ -50,9 +51,11 @@ export function VehicleModal({
   open,
   onClose,
   onSave,
+  onDelete,
   initialVehicle,
 }: VehicleModalProps) {
   const isEditing = Boolean(initialVehicle);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   const [brandFilter, setBrandFilter] = useState<BrandFilter>("Semua");
@@ -386,20 +389,60 @@ export function VehicleModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-border-studio pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg border border-border-studio px-4 py-2 text-xs font-medium text-text-secondary hover:bg-bg-secondary"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
-              >
-                Simpan Perubahan
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-studio pt-4">
+              {isEditing && initialVehicle && onDelete ? (
+                confirmDelete ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-[#E11D48]">
+                      Hapus motor ini?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDelete(initialVehicle.id);
+                        onClose();
+                      }}
+                      className="rounded-lg bg-[#E11D48] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#BE123C]"
+                    >
+                      Ya, Hapus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="rounded-lg border border-border-studio px-2.5 py-1.5 text-xs text-text-secondary"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E11D48]/30 px-3 py-2 text-xs font-semibold text-[#E11D48] hover:bg-[#E11D48]/10"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Hapus Motor</span>
+                  </button>
+                )
+              ) : (
+                <div />
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg border border-border-studio px-4 py-2 text-xs font-medium text-text-secondary hover:bg-bg-secondary"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent-hover"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
             </div>
           </form>
         ) : (

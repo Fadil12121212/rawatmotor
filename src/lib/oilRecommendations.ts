@@ -1,5 +1,5 @@
 import { BIKE_MODELS } from "@/lib/bikeModels";
-import { Vehicle } from "@/types/rawatmotor";
+import type { Vehicle } from "@/types/rawatmotor";
 
 export interface OilTierRecommendation {
   tier: string;

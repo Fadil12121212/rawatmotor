@@ -52,6 +52,8 @@ interface TripShareStudioProps {
   onAddTrip: (trip: TripLog) => void;
   onDeleteTrip: (tripId: string) => void;
   onAddFuelLog: (log: FuelLog) => void;
+  onDeleteServiceLog: (logId: string) => void;
+  onDeleteFuelLog: (logId: string) => void;
 }
 
 export function TripShareStudio({
@@ -63,6 +65,8 @@ export function TripShareStudio({
   onAddTrip,
   onDeleteTrip,
   onAddFuelLog,
+  onDeleteServiceLog,
+  onDeleteFuelLog,
 }: TripShareStudioProps) {
   const [tripTitle, setTripTitle] = useState("");
   const [tripDistance, setTripDistance] = useState("");
@@ -83,6 +87,7 @@ export function TripShareStudio({
   } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [historyTab, setHistoryTab] = useState<"servis" | "bbm">("servis");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedFormat, setSelectedFormat] =
@@ -461,6 +466,132 @@ export function TripShareStudio({
                 : "—/km"}
             </div>
           </div>
+        </div>
+
+        {/* Service & Fuel History Viewer */}
+        <div className="overflow-hidden rounded-2xl border border-border-studio bg-bg-card">
+          <div className="flex items-center justify-between border-b border-border-studio px-4 py-2.5">
+            <span className="text-xs font-bold text-text-primary">
+              Riwayat Catatan
+            </span>
+            <div className="flex items-center gap-1 rounded-full border border-border-studio bg-bg-main p-0.5">
+              <button
+                type="button"
+                onClick={() => setHistoryTab("servis")}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                  historyTab === "servis"
+                    ? "bg-accent text-white"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                Servis ({vehicle.serviceLogs.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setHistoryTab("bbm")}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                  historyTab === "bbm"
+                    ? "bg-accent text-white"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                BBM ({vehicle.fuelLogs.length})
+              </button>
+            </div>
+          </div>
+
+          {historyTab === "servis" ? (
+            <div className="max-h-56 divide-y divide-border-studio overflow-y-auto">
+              {[...vehicle.serviceLogs]
+                .sort(
+                  (a, b) =>
+                    b.date.localeCompare(a.date) || b.odometer - a.odometer
+                )
+                .map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-start justify-between gap-2 px-4 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-text-primary">
+                        {log.items.map((i) => i.componentName).join(", ") ||
+                          "Servis Berkala"}
+                      </div>
+                      <div className="num-mono text-[11px] text-text-muted">
+                        {formatDateID(log.date)} · {formatNumber(log.odometer)}{" "}
+                        km · {log.workshop || "Bengkel"}
+                      </div>
+                      {log.notes && (
+                        <div className="mt-0.5 text-[11px] text-text-secondary">
+                          {log.notes}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="num-mono font-bold text-text-primary">
+                        {formatRupiah(log.totalCost)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteServiceLog(log.id)}
+                        aria-label="Hapus catatan servis"
+                        className="rounded p-1 text-text-muted hover:bg-[#E11D48]/10 hover:text-[#E11D48]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              {vehicle.serviceLogs.length === 0 && (
+                <div className="px-4 py-5 text-center text-xs text-text-muted">
+                  Belum ada catatan servis tersimpan.
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="max-h-56 divide-y divide-border-studio overflow-y-auto">
+              {[...vehicle.fuelLogs]
+                .sort(
+                  (a, b) =>
+                    b.date.localeCompare(a.date) || b.odometer - a.odometer
+                )
+                .map((log) => (
+                  <div
+                    key={log.id}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-text-primary">
+                        {log.fuelType} · {formatNumber(log.liters, 2)} L
+                        {log.isFullTank ? " (Full Tank)" : " (Parsial)"}
+                      </div>
+                      <div className="num-mono text-[11px] text-text-muted">
+                        {formatDateID(log.date)} · {formatNumber(log.odometer)}{" "}
+                        km
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="num-mono font-bold text-text-primary">
+                        {formatRupiah(log.totalCost)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteFuelLog(log.id)}
+                        aria-label="Hapus catatan BBM"
+                        className="rounded p-1 text-text-muted hover:bg-[#E11D48]/10 hover:text-[#E11D48]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              {vehicle.fuelLogs.length === 0 && (
+                <div className="px-4 py-5 text-center text-xs text-text-muted">
+                  Belum ada catatan pengisian BBM.
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Export / Import JSON (with IndexedDB Photos) */}

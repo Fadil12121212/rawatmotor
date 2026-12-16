@@ -1,5 +1,5 @@
-import { BikeSpecs, PaintColorId, VehicleClass } from "@/types/rawatmotor";
-import { PresetOptions } from "@/lib/presets";
+import type { BikeSpecs, PaintColorId, VehicleClass } from "@/types/rawatmotor";
+import type { PresetOptions } from "@/lib/presets";
 
 export type BikeBrand =
   | "Honda"
