@@ -17,6 +17,7 @@ import {
   Vehicle,
 } from "@/types/rawatmotor";
 import { StatusBadge } from "@/components/StatusBadge";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import { getComponentKnowledge } from "@/lib/componentKnowledge";
 import { getOilRecommendationForVehicle } from "@/lib/oilRecommendations";
 
@@ -95,6 +96,9 @@ export function WorkshopHandoffModal({
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [workshopName, setWorkshopName] = useState("");
   const [serviceNotes, setServiceNotes] = useState("");
+  const [odometerInput, setOdometerInput] = useState<number>(
+    vehicle.currentOdometer
+  );
   const oilRec = useMemo(() => getOilRecommendationForVehicle(vehicle), [vehicle]);
 
   if (!open) return null;
@@ -131,7 +135,7 @@ export function WorkshopHandoffModal({
       {
         id: createUniqueId("srv"),
         date: today,
-        odometer: vehicle.currentOdometer,
+        odometer: odometerInput > 0 ? odometerInput : vehicle.currentOdometer,
         workshop: workshopName.trim() || "Bengkel Mode Serah Terima",
         items,
         totalCost: selectedTotal,
@@ -195,10 +199,16 @@ export function WorkshopHandoffModal({
                 </div>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <span className="text-[11px] text-text-muted">Odometer</span>
-                <div className="num-mono text-lg font-extrabold text-accent">
-                  {formatNumber(vehicle.currentOdometer)} km
-                </div>
+                <span className="mb-1 block text-[11px] text-text-muted">
+                  Odometer Saat Ini (km)
+                </span>
+                <FormattedNumberInput
+                  value={odometerInput}
+                  onChange={setOdometerInput}
+                  unitType="km"
+                  showReadableHint
+                  className="w-full rounded-lg border border-border-studio bg-bg-card px-2.5 py-1 text-sm font-extrabold text-accent outline-none focus:border-accent"
+                />
               </div>
             </div>
 

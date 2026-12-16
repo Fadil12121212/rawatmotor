@@ -43,6 +43,7 @@ import {
 } from "@/types/rawatmotor";
 import { StatusBadge, getStatusBarColor } from "@/components/StatusBadge";
 import { BikeStage } from "@/components/BikeStage";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 
 interface GarageDashboardProps {
   activeVehicle: Vehicle;
@@ -170,12 +171,13 @@ export function GarageDashboard({
   onDeleteComponent,
 }: GarageDashboardProps) {
   const [editingDrawerId, setEditingDrawerId] = useState<string | null>(null);
-  const [drawerIntervalKm, setDrawerIntervalKm] = useState("");
+  const [drawerIntervalKm, setDrawerIntervalKm] = useState<number>(2500);
   const [drawerIntervalMonths, setDrawerIntervalMonths] = useState("");
   const [editingOdo, setEditingOdo] = useState(false);
-  const [odoInput, setOdoInput] = useState(
-    String(activeVehicle.currentOdometer)
+  const [odoInput, setOdoInput] = useState<number>(
+    activeVehicle.currentOdometer
   );
+  const [odoJumpWarning, setOdoJumpWarning] = useState<number | null>(null);
   const [allPartsModalOpen, setAllPartsModalOpen] = useState(false);
   const [drawerFilter, setDrawerFilter] = useState<string>("Semua");
   const [highlightedCategory, setHighlightedCategory] =
@@ -189,13 +191,13 @@ export function GarageDashboard({
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] =
     useState<ComponentCategory>("Mesin & Pelumas");
-  const [formIntervalKm, setFormIntervalKm] = useState("2500");
+  const [formIntervalKm, setFormIntervalKm] = useState<number>(2500);
   const [formIntervalMonths, setFormIntervalMonths] = useState("2");
-  const [formLastKm, setFormLastKm] = useState(
-    String(activeVehicle.currentOdometer)
+  const [formLastKm, setFormLastKm] = useState<number>(
+    activeVehicle.currentOdometer
   );
   const [formLastDate, setFormLastDate] = useState(getTodayISO());
-  const [formCost, setFormCost] = useState("65000");
+  const [formCost, setFormCost] = useState<number>(65000);
 
   const paint = getPaintSwatch(activeVehicle.paintColor);
   const criticalBrakes = getCriticalBrakeAlerts(evaluations);
@@ -367,16 +369,23 @@ export function GarageDashboard({
 
   const handleQuickAdd = (delta: number) => {
     const next = activeVehicle.currentOdometer + delta;
-    setOdoInput(String(next));
+    setOdoInput(next);
+    setOdoJumpWarning(null);
     onUpdateOdometer(next, `+${delta} km`);
   };
 
   const handleManualOdoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = Math.max(0, Math.round(Number(odoInput)));
-    if (!Number.isNaN(parsed)) {
-      onUpdateOdometer(parsed, "Manual");
+    const parsed = Math.max(0, Math.round(odoInput));
+    if (
+      parsed - activeVehicle.currentOdometer > 25000 &&
+      odoJumpWarning !== parsed
+    ) {
+      setOdoJumpWarning(parsed);
+      return;
     }
+    onUpdateOdometer(parsed, "Manual");
+    setOdoJumpWarning(null);
     setEditingOdo(false);
   };
 
@@ -385,20 +394,20 @@ export function GarageDashboard({
       setEditingComp(comp);
       setFormName(comp.name);
       setFormCategory(comp.category);
-      setFormIntervalKm(String(comp.intervalKm));
+      setFormIntervalKm(comp.intervalKm);
       setFormIntervalMonths(String(comp.intervalMonths));
-      setFormLastKm(String(comp.lastServiceKm));
+      setFormLastKm(comp.lastServiceKm);
       setFormLastDate(comp.lastServiceDate);
-      setFormCost(String(comp.estimatedCost));
+      setFormCost(comp.estimatedCost);
     } else {
       setEditingComp(null);
       setFormName("");
       setFormCategory("Mesin & Pelumas");
-      setFormIntervalKm("4000");
+      setFormIntervalKm(4000);
       setFormIntervalMonths("4");
-      setFormLastKm(String(activeVehicle.currentOdometer));
+      setFormLastKm(activeVehicle.currentOdometer);
       setFormLastDate(getTodayISO());
-      setFormCost("50000");
+      setFormCost(50000);
     }
     setLifespanModalOpen(true);
   };
@@ -410,11 +419,11 @@ export function GarageDashboard({
       id: editingComp?.id ?? createUniqueId("custom"),
       name: formName.trim(),
       category: formCategory,
-      intervalKm: Math.max(100, Math.round(Number(formIntervalKm) || 2500)),
+      intervalKm: Math.max(100, Math.round(formIntervalKm || 2500)),
       intervalMonths: Math.max(1, Math.round(Number(formIntervalMonths) || 2)),
-      lastServiceKm: Math.max(0, Math.round(Number(formLastKm) || 0)),
+      lastServiceKm: Math.max(0, Math.round(formLastKm || 0)),
       lastServiceDate: formLastDate || getTodayISO(),
-      estimatedCost: Math.max(0, Math.round(Number(formCost) || 0)),
+      estimatedCost: Math.max(0, Math.round(formCost || 0)),
       isCustom: editingComp ? editingComp.isCustom : true,
     };
 
@@ -508,39 +517,60 @@ export function GarageDashboard({
               </div>
 
               {editingOdo ? (
-                <form
-                  onSubmit={handleManualOdoSubmit}
-                  className="flex items-center justify-center gap-2"
-                >
-                  <input
-                    type="number"
-                    value={odoInput}
-                    onChange={(e) => setOdoInput(e.target.value)}
-                    min={0}
-                    autoFocus
-                    className="num-mono w-32 rounded-lg border border-accent bg-bg-main px-2.5 py-1 text-center text-xl font-bold text-text-primary outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-accent p-1.5 text-white hover:bg-accent-hover"
-                    aria-label="Simpan odometer"
+                <div className="w-full space-y-2">
+                  <form
+                    onSubmit={handleManualOdoSubmit}
+                    className="flex items-start justify-center gap-2"
                   >
-                    <Check className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingOdo(false)}
-                    className="rounded-lg border border-border-studio p-1.5 text-text-muted"
-                    aria-label="Batal"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </form>
+                    <div className="w-36">
+                      <FormattedNumberInput
+                        value={odoInput}
+                        onChange={(val) => {
+                          setOdoInput(val);
+                          setOdoJumpWarning(null);
+                        }}
+                        unitType="km"
+                        showReadableHint
+                        autoFocus
+                        className="w-full rounded-lg border border-accent bg-bg-main px-2.5 py-1 text-center text-xl font-bold text-text-primary outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="mt-1 rounded-lg bg-accent p-1.5 text-white hover:bg-accent-hover"
+                      aria-label="Simpan odometer"
+                    >
+                      <Check className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingOdo(false);
+                        setOdoJumpWarning(null);
+                      }}
+                      className="mt-1 rounded-lg border border-border-studio p-1.5 text-text-muted"
+                      aria-label="Batal"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </form>
+                  {odoJumpWarning !== null && (
+                    <div className="rounded-lg border border-[#D97706]/40 bg-[#D97706]/10 px-2.5 py-1.5 text-center text-[11px] font-medium text-[#B45309] dark:text-[#FBBF24]">
+                      Odometer naik{" "}
+                      {formatNumber(
+                        odoJumpWarning - activeVehicle.currentOdometer
+                      )}{" "}
+                      km — pastikan jumlah nol sudah benar. Tekan centang lagi
+                      untuk simpan.
+                    </div>
+                  )}
+                </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => {
-                    setOdoInput(String(activeVehicle.currentOdometer));
+                    setOdoInput(activeVehicle.currentOdometer);
+                    setOdoJumpWarning(null);
                     setEditingOdo(true);
                   }}
                   title="Klik untuk ubah odometer"
@@ -954,7 +984,7 @@ export function GarageDashboard({
                               setEditingDrawerId(null);
                             } else {
                               setEditingDrawerId(c.id);
-                              setDrawerIntervalKm(String(c.intervalKm));
+                              setDrawerIntervalKm(c.intervalKm);
                               setDrawerIntervalMonths(String(c.intervalMonths));
                             }
                           }}
@@ -977,17 +1007,15 @@ export function GarageDashboard({
 
                     {editingDrawerId === c.id && (
                       <div className="flex flex-wrap items-end gap-2 border-t border-border-studio pt-2.5 text-xs">
-                        <div className="w-24">
+                        <div className="w-28">
                           <label className="mb-0.5 block text-[10px] text-text-muted">
                             Interval (km)
                           </label>
-                          <input
-                            type="number"
-                            min={100}
-                            step={100}
+                          <FormattedNumberInput
                             value={drawerIntervalKm}
-                            onChange={(e) => setDrawerIntervalKm(e.target.value)}
-                            className="num-mono w-full rounded border border-border-studio bg-bg-card px-2 py-1 text-xs text-text-primary outline-none focus:border-accent"
+                            onChange={setDrawerIntervalKm}
+                            unitType="km"
+                            className="w-full rounded border border-border-studio bg-bg-card px-2 py-1 text-xs text-text-primary outline-none focus:border-accent"
                           />
                         </div>
                         <div className="w-20">
@@ -1010,10 +1038,7 @@ export function GarageDashboard({
                           onClick={() => {
                             onUpdateComponentInterval(
                               c.id,
-                              Math.max(
-                                100,
-                                Math.round(Number(drawerIntervalKm) || c.intervalKm)
-                              ),
+                              Math.max(100, Math.round(drawerIntervalKm || c.intervalKm)),
                               Math.max(
                                 1,
                                 Math.round(
@@ -1138,13 +1163,13 @@ export function GarageDashboard({
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
                     Interval (km)
                   </label>
-                  <input
-                    type="number"
+                  <FormattedNumberInput
                     value={formIntervalKm}
-                    onChange={(e) => setFormIntervalKm(e.target.value)}
-                    min={100}
-                    className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+                    onChange={setFormIntervalKm}
+                    unitType="km"
+                    showReadableHint
                     required
+                    className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
                   />
                 </div>
                 <div>
@@ -1166,13 +1191,13 @@ export function GarageDashboard({
                   <label className="mb-1 block text-xs font-medium text-text-secondary">
                     Servis Terakhir (km)
                   </label>
-                  <input
-                    type="number"
+                  <FormattedNumberInput
                     value={formLastKm}
-                    onChange={(e) => setFormLastKm(e.target.value)}
-                    min={0}
-                    className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+                    onChange={setFormLastKm}
+                    unitType="km"
+                    showReadableHint
                     required
+                    className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
                   />
                 </div>
                 <div>
@@ -1192,13 +1217,12 @@ export function GarageDashboard({
                 <label className="mb-1 block text-xs font-medium text-text-secondary">
                   Estimasi Biaya (Rp)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={formCost}
-                  onChange={(e) => setFormCost(e.target.value)}
-                  min={0}
-                  step={1000}
-                  className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+                  onChange={setFormCost}
+                  unitType="rp"
+                  showReadableHint
+                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
                 />
               </div>
               <div className="flex justify-end gap-2 border-t border-border-studio pt-3">

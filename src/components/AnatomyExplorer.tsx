@@ -17,6 +17,7 @@ import {
 } from "@/types/rawatmotor";
 import { StatusBadge, getStatusBarColor } from "@/components/StatusBadge";
 import { BikeStage } from "@/components/BikeStage";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 
 type AreaId = "semua" | "mesin" | "radiator" | "aki" | "rem" | "cvt";
 
@@ -122,7 +123,7 @@ export function AnatomyExplorer({
   const [editingScheduleId, setEditingScheduleId] = useState<string | null>(
     null
   );
-  const [scheduleKm, setScheduleKm] = useState("");
+  const [scheduleKm, setScheduleKm] = useState<number>(2500);
   const [scheduleMonths, setScheduleMonths] = useState("");
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -411,7 +412,7 @@ export function AnatomyExplorer({
                         setEditingScheduleId(null);
                       } else {
                         setEditingScheduleId(focusedEval.component.id);
-                        setScheduleKm(String(focusedEval.component.intervalKm));
+                        setScheduleKm(focusedEval.component.intervalKm);
                         setScheduleMonths(
                           String(focusedEval.component.intervalMonths)
                         );
@@ -436,20 +437,19 @@ export function AnatomyExplorer({
               {/* Inline Custom Interval Editor */}
               {editingScheduleId === focusedEval.component.id && (
                 <div className="mt-4 flex flex-wrap items-end gap-2.5 border-t border-border-studio pt-4">
-                  <div className="w-28">
+                  <div className="w-32">
                     <label className="mb-1 block text-[11px] font-medium text-text-muted">
                       Interval (km)
                     </label>
-                    <input
-                      type="number"
-                      min={100}
-                      step={100}
+                    <FormattedNumberInput
                       value={scheduleKm}
-                      onChange={(e) => setScheduleKm(e.target.value)}
-                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                      onChange={setScheduleKm}
+                      unitType="km"
+                      showReadableHint
+                      className="w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
                     />
                   </div>
-                  <div className="w-28">
+                  <div className="w-24">
                     <label className="mb-1 block text-[11px] font-medium text-text-muted">
                       Interval (bulan)
                     </label>
@@ -467,7 +467,7 @@ export function AnatomyExplorer({
                     onClick={() => {
                       const km = Math.max(
                         100,
-                        Math.round(Number(scheduleKm) || focusedEval.component.intervalKm)
+                        Math.round(scheduleKm || focusedEval.component.intervalKm)
                       );
                       const mo = Math.max(
                         1,
@@ -496,7 +496,7 @@ export function AnatomyExplorer({
                         defKm,
                         defMo
                       );
-                      setScheduleKm(String(defKm));
+                      setScheduleKm(defKm);
                       setScheduleMonths(String(defMo));
                       setEditingScheduleId(null);
                     }}

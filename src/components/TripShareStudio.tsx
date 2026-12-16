@@ -25,6 +25,7 @@ import {
   renderShareCardCanvas,
   shareShareCardPNG,
 } from "@/lib/shareCardCanvas";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import {
   exportFullBackupJson,
   importFullBackupJson,
@@ -91,14 +92,19 @@ export function TripShareStudio({
   const [pricePerLiter, setPricePerLiter] = useState(
     String(FUEL_PRICE_PRESETS[1].pricePerLiter)
   );
-  const [fuelCost, setFuelCost] = useState("50000");
-  const [fuelOdometer, setFuelOdometer] = useState(
-    String(vehicle.currentOdometer)
+  const [fuelCost, setFuelCost] = useState<number>(50000);
+  const [fuelLitersText, setFuelLitersText] = useState(() => {
+    const l = Math.round((50000 / FUEL_PRICE_PRESETS[1].pricePerLiter) * 100) / 100;
+    return String(l).replace(".", ",");
+  });
+  const [litersManuallyEdited, setLitersManuallyEdited] = useState(false);
+  const [fuelOdometer, setFuelOdometer] = useState<number>(
+    vehicle.currentOdometer
   );
-  const [fuelDistance, setFuelDistance] = useState(() =>
+  const [fuelDistance, setFuelDistance] = useState<number>(() =>
     prevFuelOdo !== null && vehicle.currentOdometer >= prevFuelOdo
-      ? String(vehicle.currentOdometer - prevFuelOdo)
-      : ""
+      ? vehicle.currentOdometer - prevFuelOdo
+      : 0
   );
   const [isFullTank, setIsFullTank] = useState(true);
   const [fuelFeedback, setFuelFeedback] = useState<string | null>(null);
@@ -223,14 +229,27 @@ export function TripShareStudio({
 
   const handleFuelSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const price = Math.max(1000, Math.round(Number(pricePerLiter) || 12100));
-    const total = Math.max(1000, Math.round(Number(fuelCost) || 50000));
-    const liters = Math.round((total / price) * 100) / 100;
+    const basePrice = Math.max(
+      1000,
+      Math.round(Number(pricePerLiter) || 12100)
+    );
+    const total = Math.max(1000, Math.round(fuelCost || 50000));
+    const parsedLitersRaw = parseFloat(fuelLitersText.replace(",", "."));
+    const liters =
+      litersManuallyEdited &&
+      !Number.isNaN(parsedLitersRaw) &&
+      parsedLitersRaw > 0
+        ? Math.round(parsedLitersRaw * 100) / 100
+        : Math.round((total / basePrice) * 100) / 100;
+    const effectivePrice =
+      litersManuallyEdited && liters > 0
+        ? Math.round(total / liters)
+        : basePrice;
     const parsedOdo = Math.max(
       0,
-      Math.round(Number(fuelOdometer) || vehicle.currentOdometer)
+      Math.round(fuelOdometer || vehicle.currentOdometer)
     );
-    const parsedDist = Math.max(0, Math.round(Number(fuelDistance) || 0));
+    const parsedDist = Math.max(0, Math.round(fuelDistance || 0));
 
     onAddFuelLog({
       id: createUniqueId("fuel"),
@@ -239,13 +258,14 @@ export function TripShareStudio({
       odometerKm: parsedOdo,
       distanceKm: parsedDist > 0 ? parsedDist : undefined,
       fuelType,
-      pricePerLiter: price,
+      pricePerLiter: effectivePrice,
       liters,
       totalCost: total,
       isFullTank,
     });
-    setFuelOdometer(String(parsedOdo));
-    setFuelDistance("");
+    setFuelOdometer(parsedOdo);
+    setFuelDistance(0);
+    setLitersManuallyEdited(false);
     setFuelFeedback(`${formatNumber(liters, 2)} L ${fuelType} dicatat`);
     setTimeout(() => setFuelFeedback(null), 2500);
   };
@@ -421,6 +441,11 @@ export function TripShareStudio({
                 onClick={() => {
                   setFuelType(p.name);
                   setPricePerLiter(String(p.pricePerLiter));
+                  if (!litersManuallyEdited && fuelCost > 0) {
+                    const nextL =
+                      Math.round((fuelCost / p.pricePerLiter) * 100) / 100;
+                    setFuelLitersText(String(nextL).replace(".", ","));
+                  }
                 }}
                 className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                   fuelType === p.name
@@ -438,72 +463,100 @@ export function TripShareStudio({
               <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                 Odometer Saat Isi (km)
               </label>
-              <input
-                type="number"
+              <FormattedNumberInput
                 value={fuelOdometer}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setFuelOdometer(val);
+                onChange={(num) => {
+                  setFuelOdometer(num);
                   if (prevFuelOdo !== null) {
-                    const num = Number(val);
-                    if (!Number.isNaN(num) && num >= prevFuelOdo) {
-                      setFuelDistance(String(Math.round(num - prevFuelOdo)));
+                    if (num >= prevFuelOdo) {
+                      setFuelDistance(Math.round(num - prevFuelOdo));
                     } else {
-                      setFuelDistance("");
+                      setFuelDistance(0);
                     }
                   }
                 }}
-                min={0}
-                placeholder="14350"
-                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+                unitType="km"
+                showReadableHint
+                placeholder="14.350"
                 required
+                className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
               />
             </div>
             <div>
               <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                 Jarak Tempuh (km)
               </label>
-              <input
-                type="number"
+              <FormattedNumberInput
                 value={fuelDistance}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setFuelDistance(val);
-                  if (prevFuelOdo !== null) {
-                    const num = Number(val);
-                    if (!Number.isNaN(num) && num >= 0) {
-                      setFuelOdometer(String(prevFuelOdo + Math.round(num)));
-                    }
+                onChange={(num) => {
+                  setFuelDistance(num);
+                  if (prevFuelOdo !== null && num >= 0) {
+                    setFuelOdometer(prevFuelOdo + Math.round(num));
                   }
                 }}
-                min={0}
+                unitType="km"
+                allowEmpty
                 placeholder="Otomatis / isi km"
-                className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+                className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            <input
-              type="number"
-              value={fuelCost}
-              onChange={(e) => setFuelCost(e.target.value)}
-              min={1000}
-              step={500}
-              placeholder="Nominal (Rp)"
-              className="num-mono rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
-              required
-            />
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary">
-              <input
-                type="checkbox"
-                checked={isFullTank}
-                onChange={(e) => setIsFullTank(e.target.checked)}
-                className="accent-accent"
+            <div>
+              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                Total Biaya BBM (Rp)
+              </label>
+              <FormattedNumberInput
+                value={fuelCost}
+                onChange={(val) => {
+                  setFuelCost(val);
+                  if (!litersManuallyEdited) {
+                    const price = Math.max(
+                      1000,
+                      Math.round(Number(pricePerLiter) || 12100)
+                    );
+                    const nextL = Math.round((val / price) * 100) / 100;
+                    setFuelLitersText(
+                      val > 0 ? String(nextL).replace(".", ",") : ""
+                    );
+                  }
+                }}
+                unitType="rp"
+                showReadableHint
+                placeholder="35.000"
+                required
+                className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
               />
-              Full Tank
-            </label>
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                Jumlah Liter (L)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={fuelLitersText}
+                onChange={(e) => {
+                  const clean = e.target.value.replace(/[^0-9.,]/g, "");
+                  setFuelLitersText(clean);
+                  setLitersManuallyEdited(clean.trim().length > 0);
+                }}
+                placeholder="2,5"
+                className="font-sans tabular-nums w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs text-text-primary outline-none focus:border-accent"
+              />
+            </div>
           </div>
+
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary">
+            <input
+              type="checkbox"
+              checked={isFullTank}
+              onChange={(e) => setIsFullTank(e.target.checked)}
+              className="accent-accent"
+            />
+            Full Tank (Isi Penuh)
+          </label>
 
           <div className="flex items-center justify-between gap-2">
             <button

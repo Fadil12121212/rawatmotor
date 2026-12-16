@@ -12,7 +12,8 @@ import {
   VEHICLE_CLASSES,
   createSmartPresetComponents,
 } from "@/lib/presets";
-import { createUniqueId, getTodayISO } from "@/lib/calculations";
+import { createUniqueId, formatNumber, getTodayISO } from "@/lib/calculations";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import {
   BikeSpecs,
   PaintColorId,
@@ -83,13 +84,14 @@ export function VehicleModal({
   const [year, setYear] = useState(
     String(initialVehicle?.year ?? new Date().getFullYear())
   );
-  const [odometer, setOdometer] = useState(
-    String(initialVehicle?.currentOdometer ?? 12000)
+  const [odometer, setOdometer] = useState<number>(
+    initialVehicle?.currentOdometer ?? 12000
   );
+  const [odoJumpWarning, setOdoJumpWarning] = useState<number | null>(null);
   const [dailyKmFallback, setDailyKmFallback] = useState(
     String(initialVehicle?.dailyKmFallback ?? 35)
   );
-  const [lastOilKm, setLastOilKm] = useState("10500");
+  const [lastOilKm, setLastOilKm] = useState<number>(10500);
   const [justChangedOil, setJustChangedOil] = useState(false);
   const [stnkAnnualExpiry, setStnkAnnualExpiry] = useState(
     initialVehicle?.stnkAnnualExpiry ?? ""
@@ -98,10 +100,8 @@ export function VehicleModal({
     initialVehicle?.stnkFiveYearExpiry ?? ""
   );
   const [simExpiry, setSimExpiry] = useState(initialVehicle?.simExpiry ?? "");
-  const [annualTaxEstimate, setAnnualTaxEstimate] = useState(
-    initialVehicle?.annualTaxEstimate
-      ? String(initialVehicle.annualTaxEstimate)
-      : ""
+  const [annualTaxEstimate, setAnnualTaxEstimate] = useState<number>(
+    initialVehicle?.annualTaxEstimate ?? 0
   );
   const [error, setError] = useState("");
 
@@ -154,7 +154,19 @@ export function VehicleModal({
       setError("Nama motor wajib diisi.");
       return;
     }
-    const parsedOdo = Math.max(0, Math.round(Number(odometer) || 0));
+    const parsedOdo = Math.max(0, Math.round(odometer || 0));
+    if (
+      parsedOdo - initialVehicle.currentOdometer > 25000 &&
+      odoJumpWarning !== parsedOdo
+    ) {
+      setOdoJumpWarning(parsedOdo);
+      setError(
+        `Odometer naik ${formatNumber(
+          parsedOdo - initialVehicle.currentOdometer
+        )} km — pastikan jumlah nol sudah benar, lalu klik Simpan Perubahan lagi.`
+      );
+      return;
+    }
     const parsedYear = Math.min(
       2035,
       Math.max(1980, Math.round(Number(year) || 2023))
@@ -163,9 +175,8 @@ export function VehicleModal({
       300,
       Math.max(5, Math.round(Number(dailyKmFallback) || 35))
     );
-    const parsedTax = annualTaxEstimate.trim()
-      ? Math.max(0, Math.round(Number(annualTaxEstimate) || 0))
-      : undefined;
+    const parsedTax =
+      annualTaxEstimate > 0 ? Math.round(annualTaxEstimate) : undefined;
 
     onSave({
       ...initialVehicle,
@@ -183,15 +194,14 @@ export function VehicleModal({
   };
 
   const handleQuickSetupSubmit = () => {
-    const parsedOdo = Math.max(0, Math.round(Number(odometer) || 0));
+    const parsedOdo = Math.max(0, Math.round(odometer || 0));
     const parsedOil = justChangedOil
       ? parsedOdo
-      : Math.min(parsedOdo, Math.max(0, Math.round(Number(lastOilKm) || 0)));
+      : Math.min(parsedOdo, Math.max(0, Math.round(lastOilKm || 0)));
     const today = getTodayISO();
     const finalName = name.trim() || defaultNameForClass(vehicleClass);
-    const parsedTax = annualTaxEstimate.trim()
-      ? Math.max(0, Math.round(Number(annualTaxEstimate) || 0))
-      : undefined;
+    const parsedTax =
+      annualTaxEstimate > 0 ? Math.round(annualTaxEstimate) : undefined;
 
     onSave({
       id: createUniqueId("motor"),
@@ -310,13 +320,17 @@ export function VehicleModal({
                 <label className="mb-1.5 block text-xs font-medium text-text-secondary">
                   Odometer Saat Ini (km)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={odometer}
-                  onChange={(e) => setOdometer(e.target.value)}
-                  min={0}
-                  className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                  onChange={(val) => {
+                    setOdometer(val);
+                    setOdoJumpWarning(null);
+                    setError("");
+                  }}
+                  unitType="km"
+                  showReadableHint
                   required
+                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
                 />
               </div>
               <div>
@@ -375,14 +389,14 @@ export function VehicleModal({
                     <label className="mb-1 block text-[11px] font-medium text-text-secondary">
                       Estimasi Pajak (Rp)
                     </label>
-                    <input
-                      type="number"
+                    <FormattedNumberInput
                       value={annualTaxEstimate}
-                      onChange={(e) => setAnnualTaxEstimate(e.target.value)}
-                      min={0}
-                      step={5000}
-                      placeholder="320000"
-                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                      onChange={setAnnualTaxEstimate}
+                      unitType="rp"
+                      showReadableHint
+                      allowEmpty
+                      placeholder="320.000"
+                      className="w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
                     />
                   </div>
                 </div>
@@ -596,17 +610,17 @@ export function VehicleModal({
                 <label className="block text-xs font-semibold text-text-primary">
                   2. Berapa Odometer Saat Ini?
                 </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
+                <div className="flex items-start gap-2">
+                  <FormattedNumberInput
                     value={odometer}
-                    onChange={(e) => setOdometer(e.target.value)}
-                    min={0}
+                    onChange={setOdometer}
+                    unitType="km"
+                    showReadableHint
                     autoFocus
-                    className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-lg font-bold text-text-primary outline-none focus:border-accent"
                     required
+                    className="w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-lg font-bold text-text-primary outline-none focus:border-accent"
                   />
-                  <span className="text-sm font-semibold text-text-secondary">
+                  <span className="pt-2.5 text-sm font-semibold text-text-secondary">
                     km
                   </span>
                 </div>
@@ -635,22 +649,23 @@ export function VehicleModal({
                       : "border-border-studio bg-bg-main text-text-primary hover:bg-bg-secondary"
                   }`}
                 >
-                  <span>Baru saja diservis hari ini ({odometer} km)</span>
+                  <span>
+                    Baru saja diservis hari ini ({formatNumber(odometer)} km)
+                  </span>
                   {justChangedOil && <Check className="h-4 w-4" />}
                 </button>
 
                 {!justChangedOil && (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
+                  <div className="flex items-start gap-2">
+                    <FormattedNumberInput
                       value={lastOilKm}
-                      onChange={(e) => setLastOilKm(e.target.value)}
-                      min={0}
-                      max={Number(odometer) || undefined}
-                      placeholder="Misal: 10500"
-                      className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-base font-bold text-text-primary outline-none focus:border-accent"
+                      onChange={setLastOilKm}
+                      unitType="km"
+                      showReadableHint
+                      placeholder="10.500"
+                      className="w-full rounded-lg border border-border-studio bg-bg-main px-3.5 py-2.5 text-base font-bold text-text-primary outline-none focus:border-accent"
                     />
-                    <span className="text-sm font-semibold text-text-secondary">
+                    <span className="pt-2.5 text-sm font-semibold text-text-secondary">
                       km
                     </span>
                   </div>
@@ -698,14 +713,14 @@ export function VehicleModal({
                       <label className="mb-1 block text-[11px] font-medium text-text-secondary">
                         Estimasi Pajak (Rp)
                       </label>
-                      <input
-                        type="number"
+                      <FormattedNumberInput
                         value={annualTaxEstimate}
-                        onChange={(e) => setAnnualTaxEstimate(e.target.value)}
-                        min={0}
-                        step={5000}
-                        placeholder="320000"
-                        className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
+                        onChange={setAnnualTaxEstimate}
+                        unitType="rp"
+                        showReadableHint
+                        allowEmpty
+                        placeholder="320.000"
+                        className="w-full rounded-lg border border-border-studio bg-bg-main px-2.5 py-1.5 text-xs text-text-primary outline-none focus:border-accent"
                       />
                     </div>
                   </div>

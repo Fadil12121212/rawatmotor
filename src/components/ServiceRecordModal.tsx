@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { createUniqueId, formatRupiah, getTodayISO } from "@/lib/calculations";
+import { FormattedNumberInput } from "@/components/FormattedNumberInput";
 import {
   MaintenanceComponent,
   ServiceLog,
@@ -27,7 +28,7 @@ export function ServiceRecordModal({
   onSave,
 }: ServiceRecordModalProps) {
   const [date, setDate] = useState(getTodayISO());
-  const [odometer, setOdometer] = useState(String(currentOdometer));
+  const [odometer, setOdometer] = useState<number>(currentOdometer);
   const [workshop, setWorkshop] = useState("");
   const [notes, setNotes] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
@@ -58,7 +59,7 @@ export function ServiceRecordModal({
     e.preventDefault();
     if (selectedIds.length === 0) return;
 
-    const parsedOdo = Math.max(0, Math.round(Number(odometer) || currentOdometer));
+    const parsedOdo = Math.max(0, Math.round(odometer || currentOdometer));
     const items: ServiceLogItem[] = selectedIds.map((id) => {
       const comp = components.find((c) => c.id === id);
       return {
@@ -124,13 +125,13 @@ export function ServiceRecordModal({
                 <label className="mb-1 block text-xs font-medium text-text-secondary">
                   Odometer Servis (km)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={odometer}
-                  onChange={(e) => setOdometer(e.target.value)}
-                  min={0}
-                  className="num-mono w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
+                  onChange={setOdometer}
+                  unitType="km"
+                  showReadableHint
                   required
+                  className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
                 />
               </div>
               <div>
@@ -141,7 +142,7 @@ export function ServiceRecordModal({
                   type="text"
                   value={workshop}
                   onChange={(e) => setWorkshop(e.target.value)}
-                  placeholder="AHASS / Bengkel langganan"
+                  placeholder="Contoh: AHASS / Bengkel"
                   className="w-full rounded-lg border border-border-studio bg-bg-main px-3 py-2 text-sm text-text-primary outline-none focus:border-accent"
                 />
               </div>
@@ -193,25 +194,28 @@ export function ServiceRecordModal({
                         </div>
                       </button>
 
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-text-muted">Rp</span>
-                        <input
-                          type="number"
-                          value={itemCosts[comp.id] ?? comp.estimatedCost}
-                          onChange={(e) => {
-                            const val = Math.max(0, Number(e.target.value) || 0);
-                            setItemCosts((prev) => ({
-                              ...prev,
-                              [comp.id]: val,
-                            }));
-                            if (!checked) {
-                              setSelectedIds((prev) => [...prev, comp.id]);
-                            }
-                          }}
-                          min={0}
-                          step={1000}
-                          className="num-mono w-24 rounded-md border border-border-studio bg-bg-card px-2 py-1 text-right text-xs text-text-primary outline-none focus:border-accent"
-                        />
+                      <div className="flex shrink-0 items-start gap-1.5">
+                        <span className="pt-1.5 text-[11px] text-text-muted">
+                          Rp
+                        </span>
+                        <div className="w-28">
+                          <FormattedNumberInput
+                            value={itemCosts[comp.id] ?? comp.estimatedCost}
+                            onChange={(val) => {
+                              setItemCosts((prev) => ({
+                                ...prev,
+                                [comp.id]: val,
+                              }));
+                              if (!checked) {
+                                setSelectedIds((prev) => [...prev, comp.id]);
+                              }
+                            }}
+                            unitType="rp"
+                            showReadableHint
+                            hintClassName="text-right text-[10px]"
+                            className="w-full rounded-md border border-border-studio bg-bg-card px-2 py-1 text-right text-xs text-text-primary outline-none focus:border-accent"
+                          />
+                        </div>
                       </div>
                     </div>
                   );
