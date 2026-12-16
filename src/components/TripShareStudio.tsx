@@ -458,7 +458,7 @@ export function TripShareStudio({
     selectedFormat === "transparent-wear-receipt";
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       {/* Left Column (5): Trip Logger + Fuel Full-to-Full + Backup JSON */}
       <div className="space-y-5 lg:col-span-5">
         {/* Compact Trip Logger */}
@@ -469,46 +469,47 @@ export function TripShareStudio({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Route className="h-4 w-4 text-[#0F766E]" />
-                <h2 className="text-sm font-bold text-text-primary">
+                <Route className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                <h2 className="text-sm font-bold leading-none text-text-primary">
                   Catat Perjalanan
                 </h2>
               </div>
               <a
                 href="/samples/sunmori-lembang.gpx"
                 download="sunmori-lembang.gpx"
-                className="text-[11px] font-medium text-text-muted underline underline-offset-2 hover:text-accent"
+                className="shrink-0 text-[11px] font-medium leading-none text-text-muted underline underline-offset-2 hover:text-accent"
               >
                 Unduh Sampel .GPX
               </a>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap gap-2 sm:grid sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => gpxInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border-studio bg-bg-main px-3 text-xs font-semibold text-text-secondary hover:border-accent hover:text-accent"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-full border border-border-studio bg-bg-main px-2 py-2 text-[11px] font-medium whitespace-nowrap text-text-secondary transition-colors hover:border-accent hover:text-accent xl:px-2.5 xl:text-xs"
               >
-                <FileUp className="h-3.5 w-3.5" />
+                <FileUp className="h-3.5 w-3.5 shrink-0" />
                 <span>Impor .GPX</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleGpsRecording}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-full border px-2 py-2 text-[11px] font-medium whitespace-nowrap transition-colors xl:px-2.5 xl:text-xs ${
                   isRecordingGps
                     ? "border-[#E11D48] bg-[#E11D48] text-white"
                     : "border-border-studio bg-bg-main text-text-secondary hover:border-accent hover:text-accent"
                 }`}
               >
-                <Navigation className="h-3.5 w-3.5" />
+                <Navigation className="h-3.5 w-3.5 shrink-0" />
                 <span>{isRecordingGps ? "Stop GPS" : "Rekam Sunmori"}</span>
               </button>
               <button
                 type="button"
                 onClick={handleLoadSampleGpx}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border-studio bg-bg-main px-3 text-xs font-semibold text-text-primary hover:border-accent hover:text-accent"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-full border border-border-studio bg-bg-main px-2 py-2 text-[11px] font-medium whitespace-nowrap text-text-secondary transition-colors hover:border-accent hover:text-accent xl:px-2.5 xl:text-xs"
               >
+                <Route className="h-3.5 w-3.5 shrink-0" />
                 <span>Coba Rute Contoh</span>
               </button>
               <input
@@ -1099,15 +1100,15 @@ export function TripShareStudio({
         </div>
       </div>
 
-      {/* Right Column (7): Live 6-Format PNG Preview + 1-Click Download */}
-      <div className="flex flex-col justify-between rounded-2xl border border-border-studio bg-bg-card p-5 lg:col-span-7">
-        <div className="mb-3 flex flex-wrap gap-1.5">
+      {/* Right Column (7): Unified Sticky Studio Preview + 1-Click Share/Download */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-border-studio bg-bg-card p-5 lg:sticky lg:top-20 lg:col-span-7">
+        <div className="flex flex-wrap gap-2">
           {SHARE_FORMATS.map((fmt) => (
             <button
               key={fmt.id}
               type="button"
               onClick={() => setSelectedFormat(fmt.id)}
-              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+              className={`min-h-[40px] rounded-full border px-3 py-2 text-xs font-medium transition-colors ${
                 selectedFormat === fmt.id
                   ? "border-accent bg-accent text-white"
                   : "border-border-studio bg-bg-main text-text-secondary hover:text-text-primary"
@@ -1119,7 +1120,7 @@ export function TripShareStudio({
         </div>
 
         <div
-          className={`flex h-96 items-center justify-center overflow-hidden rounded-xl border border-border-studio p-3 ${
+          className={`flex h-[360px] items-center justify-center overflow-hidden rounded-xl border border-border-studio p-3 sm:h-[400px] ${
             isTransparent
               ? "bg-zinc-800 bg-[radial-gradient(#52525b_1px,transparent_1px)] [background-size:12px_12px]"
               : "bg-bg-main"
@@ -1131,7 +1132,7 @@ export function TripShareStudio({
           />
         </div>
 
-        <div className="mt-4 flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             disabled={isSharing}
