@@ -654,15 +654,15 @@ export function RawatMotorApp({
   return (
     <div className="min-h-screen bg-bg-main text-text-primary">
       {/* Top Navbar: Desktop (60px) & Mobile (56px) */}
-      <header className="sticky top-0 z-40 border-b border-border-studio bg-bg-card/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-[#DCD9D0] bg-[#F5F4F0]/90 backdrop-blur-md dark:border-[#2E2C28] dark:bg-[#121110]/90">
         {/* Desktop Header */}
-        <div className="mx-auto hidden h-[60px] max-w-6xl items-center justify-between gap-3 px-6 md:flex">
-          <div className="flex shrink-0 items-center">
+        <div className="mx-auto hidden h-[60px] max-w-6xl gap-3 px-6 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center">
+          <div className="flex shrink-0 items-center justify-self-start">
             <BrandLogo />
           </div>
 
           <nav
-            className="flex shrink-0 rounded-full border border-border-studio bg-bg-main p-1"
+            className="flex shrink-0 justify-self-center rounded-full border border-border-studio bg-bg-card p-1"
             aria-label="Navigasi utama"
           >
             {TABS.map((tab) => {
@@ -684,7 +684,7 @@ export function RawatMotorApp({
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center justify-end gap-2 justify-self-end">
             {!isOnline && (
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D97706]/40 bg-[#D97706]/10 px-3 py-1 text-[11px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
                 <WifiOff className="h-3 w-3 shrink-0" />
