@@ -208,28 +208,45 @@ export function TripShareStudio({
     }
   }, [selectedFormat, vehicle, activeTrip, evaluations, bikePhotoDataUrl]);
 
+  const applyParsedGpx = (text: string) => {
+    const parsed = parseGpxText(text);
+    setRecordedPoints(parsed.routePoints);
+    setRecordedRouteName(parsed.routeName);
+    setTripTitle(parsed.routeName);
+    setTripDistance(String(Math.max(1, Math.round(parsed.distanceKm))));
+    if (!tripDuration) {
+      setTripDuration(
+        String(Math.max(10, Math.round((parsed.distanceKm / 35) * 60)))
+      );
+    }
+    setGpxFeedback(
+      `GPX dimuat · ${formatNumber(parsed.distanceKm, 1)} km (${parsed.routePoints.length} titik)`
+    );
+  };
+
   const handleGpxFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = parseGpxText(text);
-      setRecordedPoints(parsed.routePoints);
-      setRecordedRouteName(parsed.routeName);
-      setTripTitle(parsed.routeName);
-      setTripDistance(String(Math.max(1, Math.round(parsed.distanceKm))));
-      if (!tripDuration) {
-        setTripDuration(
-          String(Math.max(10, Math.round((parsed.distanceKm / 35) * 60)))
-        );
-      }
-      setGpxFeedback(
-        `GPX dimuat · ${formatNumber(parsed.distanceKm, 1)} km (${parsed.routePoints.length} titik)`
-      );
+      applyParsedGpx(text);
     } catch (err) {
       setGpxFeedback(
         err instanceof Error ? err.message : "Gagal membaca berkas GPX."
+      );
+    }
+  };
+
+  const handleLoadSampleGpx = async () => {
+    try {
+      const res = await fetch("/samples/sunmori-lembang.gpx");
+      if (!res.ok) throw new Error("Gagal memuat rute contoh.");
+      const text = await res.text();
+      applyParsedGpx(text);
+    } catch (err) {
+      setGpxFeedback(
+        err instanceof Error ? err.message : "Gagal memuat rute contoh."
       );
     }
   };
@@ -446,33 +463,50 @@ export function TripShareStudio({
           onSubmit={handleTripSubmit}
           className="space-y-3 rounded-2xl border border-border-studio bg-bg-card p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Route className="h-4 w-4 text-[#0F766E]" />
-              <h2 className="text-sm font-bold text-text-primary">
-                Catat Perjalanan
-              </h2>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Route className="h-4 w-4 text-[#0F766E]" />
+                <h2 className="text-sm font-bold text-text-primary">
+                  Catat Perjalanan
+                </h2>
+              </div>
+              <a
+                href="/samples/sunmori-lembang.gpx"
+                download="sunmori-lembang.gpx"
+                className="text-[11px] font-medium text-text-muted underline underline-offset-2 hover:text-accent"
+              >
+                Unduh Sampel .GPX
+              </a>
             </div>
-            <div className="flex items-center gap-1.5">
+
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => gpxInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-full border border-border-studio bg-bg-main px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent hover:text-accent"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border-studio bg-bg-main px-3 text-xs font-semibold text-text-secondary hover:border-accent hover:text-accent"
               >
-                <FileUp className="h-3 w-3" />
+                <FileUp className="h-3.5 w-3.5" />
                 <span>Impor .GPX</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleGpsRecording}
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
                   isRecordingGps
                     ? "border-[#E11D48] bg-[#E11D48] text-white"
                     : "border-border-studio bg-bg-main text-text-secondary hover:border-accent hover:text-accent"
                 }`}
               >
-                <Navigation className="h-3 w-3" />
+                <Navigation className="h-3.5 w-3.5" />
                 <span>{isRecordingGps ? "Stop GPS" : "Rekam Sunmori"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLoadSampleGpx}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border-studio bg-bg-main px-3 text-xs font-semibold text-text-primary hover:border-accent hover:text-accent"
+              >
+                <span>Coba Rute Contoh</span>
               </button>
               <input
                 ref={gpxInputRef}

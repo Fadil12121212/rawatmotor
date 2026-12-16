@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="RawatMotor" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>Sunmori Lembang</name>
+  </metadata>
+  <trk>
+    <name>Sunmori Lembang</name>
+    <trkseg>
+      <trkpt lat="-6.9175" lon="107.6191"></trkpt>
+      <trkpt lat="-6.8900" lon="107.6140"></trkpt>
+      <trkpt lat="-6.8620" lon="107.6050"></trkpt>
+      <trkpt lat="-6.8380" lon="107.6110"></trkpt>
+      <trkpt lat="-6.8167" lon="107.6167"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
